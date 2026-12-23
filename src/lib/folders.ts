@@ -452,6 +452,8 @@ export class DiskFolder implements Folder {
 export class MemoryFolder implements Folder {
   private readonly folders = new Map<string, MemoryFolder>()
   private readonly files = new Map<string, FileEntry>()
+  /** Only kept while an archive is read. Any other change makes it out of date. */
+  private claimed: NameSet | null = null
 
   /** Pass a function for a name that follows the language of the app. */
   constructor(private readonly label: string | (() => string)) {}
@@ -492,11 +494,13 @@ export class MemoryFolder implements Folder {
   async put(name: string, entry: FileEntry): Promise<void> {
     // The working copy has its own life, also when the file on disk is changed or gone.
     this.files.set(name, { ...entry, name, version: undefined })
+    this.claimed = null
   }
 
   async remove(name: string): Promise<void> {
     this.folders.delete(name)
     this.files.delete(name)
+    this.claimed = null
   }
 
   async removeSingle(name: string): Promise<void> {
@@ -521,9 +525,16 @@ export class MemoryFolder implements Folder {
 
   /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
   add(path: string[], entry: FileEntry) {
-    const { files } = this.descend(path)
-    const name = files.has(entry.name) ? new NameSet(files.keys()).claim(entry.name) : entry.name
-    files.set(name, { ...entry, name })
+    const folder = this.descend(path)
+    const name = folder.freeName(entry.name)
+    folder.files.set(name, { ...entry, name })
+  }
+
+  private freeName(name: string): string {
+    this.claimed ??= new NameSet(this.files.keys())
+    if (this.files.has(name)) return this.claimed.claim(name)
+    this.claimed.add(name)
+    return name
   }
 
   /** Opens the folder at a path, creating what is missing. */

@@ -115,6 +115,29 @@ describe('zips', () => {
     expect(await contents(zip.root, 'aa (2).txt')).toBe('second')
   })
 
+  it('numbers many equal names without counting from 2 each time', async () => {
+    const root = new MemoryFolder('root')
+    const image = text('image.png', '')
+    const start = performance.now()
+    for (let count = 0; count < 10_000; count++) root.add([], image)
+    expect(performance.now() - start).toBeLessThan(1000)
+    const names = await root.names()
+    expect(new Set(names).size).toBe(10_000)
+    expect(names.slice(0, 3)).toEqual(['image.png', 'image (2).png', 'image (3).png'])
+    expect(names.at(-1)).toBe('image (10000).png')
+  })
+
+  it('numbers a duplicate again after changes in the folder', async () => {
+    const root = new MemoryFolder('root')
+    for (let count = 0; count < 3; count++) root.add([], text('a.txt', ''))
+    await root.remove('a (2).txt')
+    await root.put('a (4).txt', text('a (4).txt', ''))
+    for (let count = 0; count < 2; count++) root.add([], text('a.txt', ''))
+    expect((await root.names()).sort()).toEqual(
+      ['a (2).txt', 'a (3).txt', 'a (4).txt', 'a (5).txt', 'a.txt'],
+    )
+  })
+
   it('removes path tricks', () => {
     expect(zipPath('../../evil/./x.txt')).toEqual(['evil', 'x.txt'])
     expect(zipPath('C:\\Windows\\a.txt')).toEqual(['C_', 'Windows', 'a.txt'])

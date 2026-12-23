@@ -42,6 +42,8 @@ export function safeName(name: string): string {
 /** The names in a folder, compared the way Windows and macOS do. */
 export class NameSet {
   private readonly names: Set<string>
+  /** The last number given to each name, so many equal names don't all count from 2 again. */
+  private readonly numbers = new Map<string, number>()
 
   constructor(names: Iterable<string> = []) {
     this.names = new Set([...names].map(nameKey))
@@ -49,12 +51,25 @@ export class NameSet {
 
   has = (name: string) => this.names.has(nameKey(name))
 
+  add(name: string) {
+    this.names.add(nameKey(name))
+  }
+
   /** Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". */
   claim(name: string): string {
+    const free = this.has(name) ? this.numbered(name) : name
+    this.add(free)
+    return free
+  }
+
+  private numbered(name: string): string {
     const { base, extension } = splitName(name)
-    let free = name
-    for (let number = 2; this.has(free); number++) free = `${base} (${number})${extension}`
-    this.names.add(nameKey(free))
+    const key = nameKey(name)
+    let number = this.numbers.get(key) ?? 1
+    let free: string
+    do free = `${base} (${++number})${extension}`
+    while (this.has(free))
+    this.numbers.set(key, number)
     return free
   }
 }
