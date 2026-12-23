@@ -105,9 +105,24 @@ describe('names', () => {
   })
 })
 
+/** Compares names as Windows does, as a real folder also does. */
+class CaselessFolder extends MemoryFolder {
+  override nameSet(names?: Iterable<string>) {
+    return new NameSet(names)
+  }
+}
+
+/** The paths of all files below a folder. */
+async function pathsIn(folder: Folder, path = ''): Promise<string[]> {
+  const parts = (await folder.list()).map(async (entry) =>
+    entry.kind === 'file' ? [path + entry.name] : pathsIn(await entry.open(), `${path}${entry.name}/`),
+  )
+  return (await Promise.all(parts)).flat().sort()
+}
+
 describe('operations', () => {
   it('never replaces a file when copying', async () => {
-    const target = new MemoryFolder('target')
+    const target = new CaselessFolder('target')
     await target.put('a.txt', text('a.txt', 'old'))
     expect(await copyEntries([text('A.txt', 'new')], target)).toEqual([])
     expect(await contents(target, 'a.txt')).toBe('old')
@@ -133,13 +148,51 @@ describe('operations', () => {
   })
 
   it('renames when only the case changes, and refuses a used name', async () => {
-    const folder = new MemoryFolder('folder')
+    const folder = new CaselessFolder('folder')
     await folder.put('a.txt', text('a.txt', 'a'))
     await folder.put('b.txt', text('b.txt', 'b'))
     expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toEqual([])
     expect((await folder.names()).sort()).toEqual(['A.txt', 'b.txt'])
     expect(await contents(folder, 'A.txt')).toBe('a')
     expect(await renameEntry(await find(folder, 'A.txt'), 'B.txt', folder)).toHaveLength(1)
+  })
+})
+
+describe('names in a zip that only differ in case', () => {
+  const names = ['Makefile', 'README', 'readme']
+
+  async function openProject() {
+    const paths = [...names, ...names.map((name) => `proj/${name}`)]
+    const { root } = await ZipArchive.open(await makeZip(Object.fromEntries(paths.map((path) => [path, path]))))
+    return root
+  }
+
+  it('stay after renaming and moving their folder', async () => {
+    const root = await openProject()
+    expect(await renameEntry(await find(root, 'proj'), 'renamed', root)).toEqual([])
+    const other = await root.createFolder('other')
+    expect(await moveEntries([await find(root, 'renamed')], root, other)).toEqual([])
+    expect(await pathsIn(other)).toEqual(names.map((name) => `renamed/${name}`))
+    expect(await contents(root.descend(['other', 'renamed']), 'readme')).toBe('proj/readme')
+  })
+
+  it('are all back after deleting and Undo', async () => {
+    const root = await openProject()
+    const before = await pathsIn(root)
+    const trash = new MemoryTrash()
+    expect(await trash.take(await root.list(), root, {})).toEqual([])
+    expect(await root.names()).toEqual([])
+    expect(await trash.restore(root, {})).toEqual([])
+    expect(await pathsIn(root)).toEqual(before)
+    expect(await contents(root, 'README')).toBe('README')
+    expect(await contents(root, 'readme')).toBe('readme')
+  })
+
+  it('can be given to a file, but not twice', async () => {
+    const root = await openProject()
+    expect(await renameEntry(await find(root, 'README'), 'readme', root)).toHaveLength(1)
+    expect(await renameEntry(await find(root, 'Makefile'), 'makefile', root)).toEqual([])
+    expect((await root.names()).sort()).toEqual(['README', 'makefile', 'proj', 'readme'])
   })
 })
 

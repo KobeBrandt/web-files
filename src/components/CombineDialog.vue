@@ -43,9 +43,10 @@ function submit() {
 onMounted(async () => {
   dialog.value?.showModal()
   const names = (await here.value?.names().catch(() => [])) ?? []
-  taken.value = new NameSet(names)
+  const nameSet = () => here.value?.nameSet(names) ?? new NameSet(names)
+  taken.value = nameSet()
   const base = props.items.length === 1 ? splitName(props.items[0]!.name).base : t.value.combinedName
-  name.value = new NameSet(names).claim(`${base}.pdf`)
+  name.value = nameSet().claim(`${base}.pdf`)
 })
 </script>
 

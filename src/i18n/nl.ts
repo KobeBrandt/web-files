@@ -151,6 +151,8 @@ export const nl: Messages = {
   copying: 'Kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
   gotName: (name) => `De nieuwe naam is ‘${name}’.`,
+  namesChanged: (count, name) =>
+    count === 1 ? `1 naam is aangepast: ‘${name}’.` : `${count} namen zijn aangepast, zoals ‘${name}’.`,
   extracting: 'Uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',

@@ -33,13 +33,15 @@ class Moved {
   /** `trash` is null when another program or tab removed it. */
   protected async moveBack(trash: Folder | null, to: Folder, options: JobOptions) {
     const present = (await trash?.list()) ?? []
-    const find = (name: string) => present.find((item) => sameName(name, item.name))
+    // The disk of a Mac can write an accent in another way than the name that was asked for.
+    const find = (name: string) =>
+      present.find((item) => item.name === name) ?? present.find((item) => sameName(name, item.name))
     const missing = this.items.filter(({ name }) => !find(name))
     this.items = this.items.filter(({ name }) => find(name))
     const items = this.items.flatMap(({ name }) => find(name) ?? [])
     // Trying again must not put back a second copy, so this also goes for one that stays here.
     const onDone: JobOptions['onDone'] = (placed) => {
-      this.items = this.items.filter(({ name }) => !sameName(name, placed.from))
+      this.items = this.items.filter(({ name }) => find(name)?.name !== placed.from)
       options.onDone?.(placed)
     }
     const failures = trash ? await moveEntries(items, trash, to, { ...options, onDone }) : []

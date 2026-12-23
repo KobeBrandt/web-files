@@ -146,6 +146,8 @@ export const en = {
   copying: 'Copying',
   copied: (what: string, folder: string) => `Copied ${what} to “${folder}”.`,
   gotName: (name: string) => `The new name is “${name}”.`,
+  namesChanged: (count: number, name: string) =>
+    count === 1 ? `1 name was changed: “${name}”.` : `${count} names were changed, such as “${name}”.`,
   extracting: 'Extracting',
   extracted: (folder: string) => `Extracted to “${folder}”.`,
   extractedFolder: 'Extracted',

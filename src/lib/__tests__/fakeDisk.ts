@@ -35,7 +35,7 @@ export function goneFile(name: string, reason = 'NotFoundError') {
 
 /**
  * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
- * the way accents are written, as on macOS. `fail` makes one step go wrong.
+ * the way accents are written, as on macOS. Linux ignores nothing. `fail` makes one step go wrong.
  */
 export class FakeDisk {
   readonly tree = folderNode('disk')
@@ -49,11 +49,11 @@ export class FakeDisk {
   private readonly delays = new Map<string, Promise<void>>()
   private readonly events = new Map<string, () => void>()
 
-  constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
+  constructor(private readonly system: 'windows' | 'mac' | 'linux' = 'windows') {}
 
   /** Names with the same key are the same file. */
   key(name: string) {
-    return this.stored(name).toUpperCase()
+    return this.system === 'linux' ? name : this.stored(name).toUpperCase()
   }
 
   /** Older Mac disks keep every name in this form, whatever a program asks for. */

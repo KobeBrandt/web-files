@@ -39,20 +39,27 @@ export function safeName(name: string): string {
   return WINDOWS_RESERVED.test(cleaned) ? `_${cleaned}` : cleaned
 }
 
-/** The names in a folder, compared the way Windows and macOS do. */
+/** For a place that can hold both "README" and "readme". */
+export const exactly = (name: string) => name
+
+/** The names in a folder, by default compared the way Windows and macOS do. */
 export class NameSet {
   private readonly names: Set<string>
   /** The last number given to each name, so many equal names don't all count from 2 again. */
   private readonly numbers = new Map<string, number>()
 
-  constructor(names: Iterable<string> = []) {
-    this.names = new Set([...names].map(nameKey))
+  constructor(
+    names: Iterable<string> = [],
+    /** Names with the same key are equal. */
+    private readonly key: (name: string) => string = nameKey,
+  ) {
+    this.names = new Set([...names].map(key))
   }
 
-  has = (name: string) => this.names.has(nameKey(name))
+  has = (name: string) => this.names.has(this.key(name))
 
   add(name: string) {
-    this.names.add(nameKey(name))
+    this.names.add(this.key(name))
   }
 
   /** Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". */
@@ -64,7 +71,7 @@ export class NameSet {
 
   private numbered(name: string): string {
     const { base, extension } = splitName(name)
-    const key = nameKey(name)
+    const key = this.key(name)
     let number = this.numbers.get(key) ?? 1
     let free: string
     do free = `${base} (${++number})${extension}`

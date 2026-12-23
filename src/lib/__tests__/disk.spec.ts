@@ -152,8 +152,25 @@ describe('copying and moving on disk', () => {
     const source = new MemoryFolder('zip')
     source.add(['sub'], text('README', 'upper'))
     source.add(['sub'], text('readme', 'lower'))
-    expect(await copyEntries(await source.list(), folder)).toEqual([])
+    const newNames: string[] = []
+    const onNewName = (path: string) => newNames.push(path)
+    expect(await copyEntries(await source.list(), folder, { onNewName })).toEqual([])
     expect(disk.contents()).toEqual({ 'sub/README': 'upper', 'sub/readme (2)': 'lower' })
+    expect(newNames).toEqual(['sub/readme (2)'])
+  })
+
+  it('keeps such names on a disk of Linux after rename, delete and Undo', async () => {
+    disk = new FakeDisk('linux')
+    folder = new DiskFolder(disk.root)
+    for (const path of ['proj/README', 'proj/readme', 'A.txt', 'a.txt']) disk.write(path, path)
+    expect(await renameEntry(await find(folder, 'proj'), 'other', folder)).toEqual([])
+    expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toHaveLength(1)
+    const before = disk.contents()
+    expect(before).toMatchObject({ 'other/README': 'proj/README', 'other/readme': 'proj/readme' })
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await folder.list(), folder, {})).toEqual([])
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual(before)
   })
 
   it('leaves the original in place when one file in a folder fails', async () => {

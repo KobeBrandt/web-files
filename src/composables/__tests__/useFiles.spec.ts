@@ -704,6 +704,26 @@ describe('moving, renaming and extracting', () => {
     expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
   })
 
+  it('says which names changed inside a folder', async () => {
+    await openDisk()
+    const top = files.path.value[0]!
+    await files.extract(await makeZip('a.zip', { README: '1', readme: '2' }), top.folder, top)
+    expect(disk.contents()).toEqual({ 'a/README': '1', 'a/readme (2)': '2' })
+    expect(files.notice.value?.text).toBe('Extracted to “a”. 1 name was changed: “a/readme (2)”.')
+    const zip = await makeZip('b.zip', { 'x/README': '1', 'x/readme': '2', 'x/ReadMe': '3' })
+    await files.extract(zip, top.folder, top)
+    expect(files.notice.value?.text).toBe('Extracted to “b”. 2 names were changed, such as “b/x/readme (2)”.')
+  })
+
+  it('allows names that only differ in case inside a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { README: '1', 'other.txt': '2' })])
+    const renaming = files.rename(entry('other.txt'))
+    expect((await answer('README')).problem).not.toBeNull()
+    await answer('readme')
+    await renaming
+    expect((await files.here.value!.names()).sort()).toEqual(['README', 'readme'])
+  })
+
   it('names the new name of one item that is added, copied, moved or put back', async () => {
     disk.write('a.txt', 'a')
     disk.write('sub/a.txt', 'old')

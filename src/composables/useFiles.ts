@@ -16,7 +16,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { nameProblem, NameSet } from '@/lib/names'
+import { nameProblem, type NameSet } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -586,7 +586,7 @@ function markChanged(level: Level | null) {
 async function runJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
-  done: string | ((placed: Placed[]) => string) | null,
+  done: string | ((placed: Placed[], newNames: string[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   offer: Offer = {},
 ) {
@@ -594,7 +594,8 @@ async function runJob(
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const placed: Placed[] = []
-  const withNote = (text: string) => [text, offer.note?.()].filter(Boolean).join(' ')
+  const newNames: string[] = []
+  const withNote = (text: string) => [text, namesNote(newNames), offer.note?.()].filter(Boolean).join(' ')
   job.value = { label, progress: { name: '', files: 0 }, cancel }
   notice.value = null
   try {
@@ -602,13 +603,14 @@ async function runJob(
       signal: controller.signal,
       onProgress: (progress) => (job.value = { label, progress, cancel }),
       onDone: (item) => placed.push(item),
+      onNewName: (path) => newNames.push(path),
     })
     if (failures.length) {
       const text = withNote(offer.problem?.() ?? t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
       notice.value = { kind: 'problem', text, failures, action, otherAction }
     } else if (done) {
-      const text = typeof done === 'string' ? done : done(placed)
+      const text = typeof done === 'string' ? done : done(placed, newNames)
       notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
   } catch (error) {
@@ -638,16 +640,19 @@ async function canChange(folder: Folder | null): Promise<boolean> {
 
 const count = (items: Entry[]) => (items.length === 1 ? items[0]!.name : t.value.items(items.length))
 
-/** Adds the new name of a single item, when its own name was taken. */
-const withNewName = (text: string) => (placed: Placed[]) => {
-  const [only, ...others] = placed
-  return only && !others.length && only.from !== only.to ? `${text} ${t.value.gotName(only.to)}` : text
+const namesNote = (names: string[]) => (names.length ? t.value.namesChanged(names.length, names[0]!) : '')
+
+/** Adds the new name of a single item, or how many names changed. */
+const withNewNames = (text: string) => (placed: Placed[], names: string[]) => {
+  const isSingle = placed.length === 1 && names.length === 1 && names[0] === placed[0]!.to
+  const note = isSingle ? t.value.gotName(names[0]!) : namesNote(names)
+  return note ? `${text} ${note}` : text
 }
 
 async function createFolder() {
   const folder = here.value
   if (!folder) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.newFolder,
     confirm: t.value.createFolder,
@@ -669,7 +674,7 @@ async function addEntries(added: Entry[]) {
   const folder = here.value
   if (!folder || !added.length || !(await canChange(folder))) return
   const level = container.value
-  await runJob(t.value.addingFiles, withNewName(t.value.added(count(added))), (options) => {
+  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), (options) => {
     markChanged(level)
     return copyEntries(added, folder, options)
   })
@@ -679,7 +684,7 @@ async function rename(entry: Entry) {
   const folder = here.value
   if (!folder || !(await mayCloseEditor())) return
   opened.value = null
-  const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
+  const taken = folder.nameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
     confirm: t.value.rename,
@@ -763,7 +768,7 @@ async function remove(
   }
   const undo = () => {
     const restore = (options: JobOptions) => trash.restore(folder, options)
-    return runJob(t.value.restoring, withNewName(t.value.restored(count(items))), restore, offerUndo)
+    return runJob(t.value.restoring, withNewNames(t.value.restored(count(items))), restore, offerUndo)
   }
   await runJob(
     t.value.deleting,
@@ -816,12 +821,12 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
-    await runJob(t.value.moving, withNewName(t.value.moved(count(items), target.name)), (options) => {
+    await runJob(t.value.moving, withNewNames(t.value.moved(count(items), target.name)), (options) => {
       markChanged(level)
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), (options) => {
+    await runJob(t.value.copying, withNewNames(t.value.copied(count(items), target.name)), (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
@@ -854,7 +859,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const zip = entry ? await readArchive(entry) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
-  const extracted = ([folder]: Placed[]) => t.value.extracted(folder?.to ?? folderName)
+  const extracted = ([folder]: Placed[], names: string[]) => {
+    const name = folder?.to ?? folderName
+    // The new name of the folder itself is in the text already.
+    return [t.value.extracted(name), namesNote(names.filter((path) => path !== name))].filter(Boolean).join(' ')
+  }
   await runJob(t.value.extracting, extracted, (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
@@ -875,7 +884,7 @@ const putZip = async (
 async function createZip(items: Entry[]) {
   const folder = here.value
   if (!folder || !items.length || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
   const answer = await ask({
@@ -883,7 +892,7 @@ async function createZip(items: Entry[]) {
     confirm: t.value.createZip,
     input: {
       label: t.value.name,
-      value: new NameSet(await folder.names()).claim(`${only}.zip`),
+      value: folder.nameSet(await folder.names()).claim(`${only}.zip`),
       check: (value) =>
         nameProblem(value) ?? (taken.has(withEnding(value)) ? t.value.nameTaken : null),
     },
@@ -918,7 +927,7 @@ async function addPdf(typed: string, make: (name: string, options: JobOptions) =
     try {
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
-      const taken = new NameSet(await folder.names())
+      const taken = folder.nameSet(await folder.names())
       name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
@@ -950,13 +959,13 @@ async function combinePdfs(items: FileEntry[], name: string) {
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
   const folder = here.value
   if (!folder) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.extractPages,
     confirm: t.value.save,
     input: {
       label: t.value.name,
-      value: new NameSet(await folder.names()).claim(suggestion),
+      value: folder.nameSet(await folder.names()).claim(suggestion),
       check: (value) => newPdfProblem(value, taken),
     },
   })
@@ -1009,7 +1018,7 @@ async function saveOnDisk(folder: DiskFolder, entry: FileEntry, file: File): Pro
   const contents = fileEntry(file)
   let name = entry.name
   if (asCopy) {
-    const taken = new NameSet(await folder.names())
+    const taken = folder.nameSet(await folder.names())
     name = await makeNew(name, taken, (free) => folder.createFile(free, contents))
   } else if (version === null) await folder.put(name, contents)
   else await folder.put(name, unlessChanged(contents, folder, name, version))
@@ -1078,7 +1087,7 @@ async function saveZip() {
   const done = isUpload ? null : () => t.value.saved(name)
   await runJob(t.value.savingZip, done, async ({ signal }) => {
     // The save dialog shows the name, so it has to be known before that.
-    if (isUpload && !zip.isZip) name = new NameSet(await parent.names()).claim(name)
+    if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
     const zipped = await zip.toFile(name)
     let contents: File | null = null
     try {
@@ -1097,7 +1106,7 @@ async function saveZip() {
         return parent.put(name, unlessChanged(file, parent, name, version), signal)
       }
       if (zip.isZip) return putZip(parent, name, file, signal)
-      const taken = new NameSet(await parent.names())
+      const taken = parent.nameSet(await parent.names())
       name = await makeNew(name, taken, (free) => putZip(parent, free, file, signal, 'createFile'))
     }
     try {

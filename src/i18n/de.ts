@@ -148,6 +148,8 @@ export const de: Messages = {
   copying: 'Wird kopiert',
   copied: (what, folder) => `Nach „${folder}“ kopiert: ${what}.`,
   gotName: (name) => `Der neue Name ist „${name}“.`,
+  namesChanged: (count, name) =>
+    count === 1 ? `1 Name wurde geändert: „${name}“.` : `${count} Namen wurden geändert, zum Beispiel „${name}“.`,
   extracting: 'Wird entpackt',
   extracted: (folder) => `Nach „${folder}“ entpackt.`,
   extractedFolder: 'Entpackt',
