@@ -45,10 +45,37 @@ export function safeName(name: string): string {
   return WINDOWS_RESERVED.test(cleaned) ? `_${cleaned}` : cleaned
 }
 
-/** For a place that can hold both "README" and "readme". */
-export const exactly = (name: string) => name
+/** Characters that nobody sees. Chromium refuses them in an added folder, and hides such files. */
+const INVISIBLE = /[\p{Cf}\u007f-\u009f]/gu
 
-/** The names in a folder, by default compared the way Windows and macOS do. */
+/** Returns why a file in an added folder can't have this name, or null when it can. */
+function diskNameProblem(name: string): string | null {
+  const problem = nameProblem(name)
+  if (problem) return problem
+  if (/^[\s~]/.test(name)) return t.value.nameStart
+  if (/\s$/.test(name)) return t.value.nameEnd
+  return name.search(INVISIBLE) < 0 ? null : t.value.nameInvisible
+}
+
+/** Turns a name into one that Chromium accepts in an added folder. */
+const diskName = (name: string) =>
+  safeName(name.replace(INVISIBLE, '').replace(/^\s+|[\s.]+$/g, '').replace(/^~/, '_'))
+
+/** What a place does with names. */
+interface NameRules {
+  /** Names with the same key are equal. */
+  key(name: string): string
+  /** Makes a name fit for this place. */
+  repair(name: string): string
+  problem(name: string): string | null
+}
+
+const diskRules: NameRules = { key: nameKey, repair: diskName, problem: diskNameProblem }
+
+/** For a place that can hold both "README" and "readme", and any name that is there already. */
+export const exactRules: NameRules = { key: (name) => name, repair: (name) => name, problem: nameProblem }
+
+/** The names in a folder, by default with the rules for an added folder. */
 export class NameSet {
   private readonly names: Set<string>
   /** The last number given to each name, so many equal names don't all count from 2 again. */
@@ -56,23 +83,28 @@ export class NameSet {
 
   constructor(
     names: Iterable<string> = [],
-    /** Names with the same key are equal. */
-    private readonly key: (name: string) => string = nameKey,
+    private readonly rules = diskRules,
   ) {
-    this.names = new Set([...names].map(key))
+    this.names = new Set([...names].map(rules.key))
   }
 
-  has = (name: string) => this.names.has(this.key(name))
+  has = (name: string) => this.names.has(this.rules.key(name))
+
+  /** Returns why a new item can't have this name, or null when it can. */
+  problem(name: string): string | null {
+    return this.rules.problem(name) ?? (this.has(name) ? t.value.nameTaken : null)
+  }
 
   add(name: string) {
-    this.names.add(this.key(name))
+    this.names.add(this.rules.key(name))
   }
 
   /**
    * Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". A folder has no
    * extension: "app-1.2" becomes "app-1.2 (2)".
    */
-  claim(name: string, isFolder = false): string {
+  claim(wanted: string, isFolder = false): string {
+    const name = this.rules.repair(wanted)
     const free = this.has(name) ? this.numbered(name, endingOf(name, isFolder)) : name
     this.add(free)
     return free
@@ -80,7 +112,7 @@ export class NameSet {
 
   private numbered(name: string, ending: string): string {
     const base = name.slice(0, name.length - ending.length)
-    const key = `${this.key(base)}/${this.key(ending)}`
+    const key = `${this.rules.key(base)}/${this.rules.key(ending)}`
     let number = this.numbers.get(key) ?? 1
     let free: string
     do free = `${base} (${++number})${ending}`

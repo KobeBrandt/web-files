@@ -658,7 +658,7 @@ async function createFolder() {
     confirm: t.value.createFolder,
     input: {
       label: t.value.name,
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
+      check: (value) => taken.problem(value),
     },
   })
   if (name === null || !(await canChange(folder))) return
@@ -691,7 +691,7 @@ async function rename(entry: Entry) {
     input: {
       label: t.value.newName,
       value: entry.name,
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
+      check: (value) => taken.problem(value),
     },
   })
   if (name === null || name === entry.name) return
@@ -894,7 +894,7 @@ async function createZip(items: Entry[]) {
       label: t.value.name,
       value: folder.nameSet(await folder.names()).claim(`${only}.zip`),
       check: (value) =>
-        nameProblem(value) ?? (taken.has(withEnding(value)) ? t.value.nameTaken : null),
+        nameProblem(value) ?? taken.problem(withEnding(value)),
     },
   })
   if (answer === null || !(await canChange(folder))) return
@@ -914,7 +914,7 @@ const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.
 
 /** Returns why a new PDF can't have this name here, or null when it can. */
 const newPdfProblem = (name: string, taken: NameSet) =>
-  nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
+  nameProblem(name) ?? taken.problem(withPdfEnding(name))
 
 /** Puts a new PDF in the open folder. */
 async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {

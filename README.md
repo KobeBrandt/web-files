@@ -71,7 +71,7 @@ The site also works offline after the first visit, and is available in English, 
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
 - Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
-- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`, and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`, and symbolic links. It also hides files and folders with a name that starts or ends with a space, starts with `~`, or has an invisible character. Those are joined emoji (such as a family), the half-space of Persian, soft hyphens, marks for the writing direction and control characters. All of these are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
@@ -80,6 +80,7 @@ The site also works offline after the first visit, and is available in English, 
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - A working copy still reads the originals. Leave them in place while the tab is open. Files that are deleted or changed in the meantime can no longer be read. Firefox doesn't notice a change, and uses the new contents.
 - Renaming, moving, deleting and restoring in an added folder keeps the date of a file, when the browser can move it. Copies and saved files get the current date. That also goes for programs and scripts, files that go to another disk, and browsers that can't move files.
+- A file from a zip can have a name that the browser refuses in an added folder. It then gets a similar name, and the app says so. The zip keeps the original name.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC

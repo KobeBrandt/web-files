@@ -72,6 +72,7 @@ export const fr: Messages = {
   loadingFiles: 'Chargement des fichiers…',
   noMatches: (search) => `Aucun nom ici ne contient « ${search} ».`,
   emptyFolder: 'Ce dossier est vide. Déposez des fichiers ici pour les ajouter.',
+  hiddenHere: 'Le navigateur peut masquer certains fichiers ici, comme les fichiers .dll, les liens et les noms qui commencent par un espace.',
   showMore: (left) => `Afficher plus (encore ${left})`,
 
   // Open file
@@ -206,6 +207,8 @@ export const fr: Messages = {
   nameMissing: 'Entrez un nom.',
   nameCharacters: 'Un nom ne peut pas contenir < > : " / \\ | ? *',
   nameEnd: 'Un nom ne peut pas se terminer par un point ou un espace.',
+  nameStart: 'Un nom ne peut pas commencer par un espace ou ~.',
+  nameInvisible: 'Ce nom contient un caractère que le navigateur n’autorise pas, comme un emoji composé ou un caractère invisible.',
   nameReserved: 'Windows réserve ce nom. Choisissez-en un autre.',
   nameTooLong: 'Ce nom est trop long.',
   errors: {

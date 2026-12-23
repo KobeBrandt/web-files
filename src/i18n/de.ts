@@ -72,6 +72,7 @@ export const de: Messages = {
   loadingFiles: 'Dateien werden geladen…',
   noMatches: (search) => `Keiner der Namen hier enthält „${search}“.`,
   emptyFolder: 'Dieser Ordner ist leer. Legen Sie Dateien hier ab, um sie hinzuzufügen.',
+  hiddenHere: 'Der Browser kann hier Dateien verbergen, zum Beispiel .dll-Dateien, Verknüpfungen und Namen, die mit einem Leerzeichen beginnen.',
   showMore: (left) => `Mehr anzeigen (noch ${left})`,
 
   // Open file
@@ -206,6 +207,8 @@ export const de: Messages = {
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',
   nameEnd: 'Ein Name darf nicht mit einem Punkt oder einem Leerzeichen enden.',
+  nameStart: 'Ein Name darf nicht mit einem Leerzeichen oder ~ beginnen.',
+  nameInvisible: 'Dieser Name enthält ein Zeichen, das der Browser nicht zulässt, zum Beispiel ein zusammengesetztes Emoji oder ein unsichtbares Zeichen.',
   nameReserved: 'Windows reserviert diesen Namen. Wählen Sie einen anderen Namen.',
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {

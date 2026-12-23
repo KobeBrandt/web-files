@@ -113,6 +113,15 @@ describe('names', () => {
     expect(nameProblem('r\u00e9sum\u00e9 (final).pdf')).toBeNull()
   })
 
+  it('refuses what Chromium refuses, only for an added folder', () => {
+    const refused = [' x.zip', '~x', 'x\u00a0', 'a\u00adb', '👨‍👩‍👧.txt', 'a\u007f']
+    for (const name of refused) {
+      expect(new NameSet().problem(name), name).not.toBeNull()
+      expect(new MemoryFolder('zip').nameSet().problem(name), name).toBeNull()
+    }
+    for (const name of ['x~.txt', '👨 👩.txt', 'میخواهم', 'a b']) expect(new NameSet().problem(name), name).toBeNull()
+  })
+
   it('repairs names from archives', () => {
     expect(safeName('a:b?.txt')).toBe('a_b_.txt')
     expect(safeName('aux.txt')).toBe('_aux.txt')
@@ -308,6 +317,13 @@ describe('zips', () => {
     const zip = await ZipArchive.open(new File([Buffer.from(bad, 'latin1')], 'bad.zip'))
     expect((await zip.root.names()).sort()).toEqual(['dir', 'evil.txt'])
     expect(await contents(zip.root, 'evil.txt')).toBe('e')
+  })
+
+  it('keeps names that only an added folder refuses', async () => {
+    const files = { ' 01 Track.mp3': 'a', '~$Report.docx': 'b', 'fam 👨‍👩‍👧.txt': 'c' }
+    const zip = await ZipArchive.open(await makeZip(files))
+    const saved = await ZipArchive.open(await (await zip.toFile()).read())
+    expect((await saved.root.names()).sort()).toEqual(Object.keys(files).sort())
   })
 
   it('saves edits and keeps the rest', async () => {

@@ -715,6 +715,20 @@ describe('moving, renaming and extracting', () => {
     expect(files.notice.value?.text).toBe('Extracted to “b”. 2 names were changed, such as “b/x/readme (2)”.')
   })
 
+  it('refuses a space at the start of a name in an added folder', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer(' b.txt')).problem).toBe('A name can’t start with a space or ~.')
+    await answer(null)
+    await renaming
+    const making = files.createFolder()
+    expect((await answer(' sub')).problem).toBe('A name can’t start with a space or ~.')
+    await answer(null)
+    await making
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+
   it('allows names that only differ in case inside a zip', async () => {
     await files.openUploads([await makeZip('a.zip', { README: '1', 'other.txt': '2' })])
     const renaming = files.rename(entry('other.txt'))

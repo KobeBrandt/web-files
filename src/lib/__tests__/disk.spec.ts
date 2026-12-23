@@ -173,6 +173,31 @@ describe('copying and moving on disk', () => {
     expect(disk.contents()).toEqual(before)
   })
 
+  it('repairs names that Chromium refuses, and leaves nothing out', async () => {
+    const paths = {
+      ' 01 Track.mp3': '01 Track.mp3',
+      '~$Report.docx': '_$Report.docx',
+      'fam 👨‍👩‍👧.txt': 'fam 👨👩👧.txt',
+      'می\u200cخواهم.txt': 'میخواهم.txt',
+      'soft\u00adhyphen.txt': 'softhyphen.txt',
+      'softhyphen.txt': 'softhyphen (2).txt',
+      ' folder/\u00a0in.txt\u00a0': 'folder/in.txt',
+      '\u200b': '_',
+      'ok.txt': 'ok.txt',
+    }
+    const source = new MemoryFolder('zip')
+    for (const path of Object.keys(paths)) {
+      const parts = path.split('/')
+      source.add(parts.slice(0, -1), text(parts.at(-1)!, path))
+    }
+    const newNames: string[] = []
+    const onNewName = (path: string) => newNames.push(path)
+    expect(await copyEntries(await source.list(), folder, { onNewName })).toEqual([])
+    const expected = Object.entries(paths).map(([from, to]) => [to, from])
+    expect(disk.contents()).toEqual(Object.fromEntries(expected))
+    expect(newNames).toHaveLength(9)
+  })
+
   it('leaves the original in place when one file in a folder fails', async () => {
     disk.write('from/a.txt', 'a')
     disk.write('from/b.txt', 'b')
@@ -315,7 +340,9 @@ describe('a file that can not be used', () => {
 
   it('still says when the browser refuses the name', async () => {
     const refused = 'The browser doesn’t allow this file name or file type.'
-    expect(await copyEntries([text('a:b.txt', 'a')], folder)).toMatchObject([{ reason: refused }])
+    disk.write('c.txt', 'c')
+    const renamed = await renameEntry(await find(folder, 'c.txt'), 'a:b.txt', folder)
+    expect(renamed).toMatchObject([{ reason: refused }])
     for (const make of [folder.put('a:b', text('a', 'a')), folder.createFolder('a:b'), folder.openFolder('a:b')]) {
       expect(explainError(await make.catch((error: unknown) => error))).toBe(refused)
     }

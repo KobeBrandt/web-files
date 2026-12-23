@@ -20,6 +20,9 @@ type DiskNode = FileNode | FolderNode
 /** Chromium leaves these out when it lists a folder, but they are on the disk. */
 const HIDDEN = /\.(dll|ini|lnk)$/i
 
+/** Chromium also leaves out these names, and refuses to make them. */
+const REFUSED = /[:/\\]|^[\s~]|[\s.]$|[\p{Cf}\u007f-\u009f]/u
+
 const missing = () => new DOMException('Not found', 'NotFoundError')
 const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
 const folderNode = (name: string): FolderNode => ({ kind: 'directory', name, children: new Map() })
@@ -250,7 +253,7 @@ class FakeFolderHandle extends FakeHandle {
   async *values() {
     if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
     for (const child of [...this.node.children.values()]) {
-      const isHidden = HIDDEN.test(child.name) || (child.kind === 'file' && child.link)
+      const isHidden = HIDDEN.test(child.name) || REFUSED.test(child.name) || (child.kind === 'file' && child.link)
       if (!isHidden) yield this.handleOf(child)
     }
   }
@@ -304,7 +307,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
-    if (/[:/\\]/.test(name)) throw new TypeError('Name is not allowed')
+    if (REFUSED.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {

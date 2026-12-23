@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
-import type { Entry } from '@/lib/folders'
+import { DiskFolder, type Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import EntryIcon from './EntryIcon.vue'
@@ -281,7 +281,10 @@ watch(here, () => {
 
     <p v-else-if="loading" class="state">{{ t.loadingFiles }}</p>
     <p v-else-if="search" class="state">{{ t.noMatches(search) }}</p>
-    <p v-else class="state">{{ t.emptyFolder }}</p>
+    <div v-else class="state">
+      <p>{{ t.emptyFolder }}</p>
+      <p v-if="here instanceof DiskFolder">{{ t.hiddenHere }}</p>
+    </div>
 
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}

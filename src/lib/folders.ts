@@ -1,5 +1,5 @@
 import { markInUse, withLock } from './locks'
-import { exactly, isGitName, NameSet } from './names'
+import { exactRules, isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -75,7 +75,7 @@ export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
   names(): Promise<string[]>
-  /** Names that are compared the way this folder does. */
+  /** Names that follow the rules of this folder. */
   nameSet(names?: Iterable<string>): NameSet
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
@@ -485,7 +485,7 @@ export class MemoryFolder implements Folder {
   }
 
   nameSet(names?: Iterable<string>): NameSet {
-    return new NameSet(names, exactly)
+    return new NameSet(names, exactRules)
   }
 
   async allowChanges(): Promise<boolean> {
