@@ -107,9 +107,10 @@ export async function makeNew(
   name: string,
   taken: NameSet,
   make: (name: string) => Promise<unknown>,
+  isFolder = false,
 ): Promise<string> {
   for (;;) {
-    const free = taken.claim(name)
+    const free = taken.claim(name, isFolder)
     try {
       await make(free)
       return free
@@ -262,7 +263,7 @@ class Job {
         }
         this.made.push({ ...item, movedFrom: movedFrom?.() })
       }
-      await (taken ? makeNew(name, taken, makeAs) : makeAs(name))
+      await (taken ? makeNew(name, taken, makeAs, entry.kind === 'directory') : makeAs(name))
       if (path !== parentPath + name) this.newNames.push(path)
     }
     this.options.signal?.throwIfAborted()
@@ -475,7 +476,7 @@ export async function renameEntry(
 
   // "a.txt" and "A.txt" are one file on Windows, so go through a temporary name.
   // On macOS that also goes for the two ways to write "é".
-  const steps = isSameFile ? [taken.claim(newName), newName] : [newName]
+  const steps = isSameFile ? [taken.claim(newName, entry.kind === 'directory'), newName] : [newName]
   let current = entry
   for (const [index, name] of steps.entries()) {
     const job = new Job(options)

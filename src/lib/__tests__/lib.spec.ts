@@ -86,6 +86,26 @@ describe('names', () => {
     expect(taken.claim('photo.jpg')).toBe('photo (4).jpg')
   })
 
+  it.each([
+    ['a.tar.gz', 'a (2).tar.gz'],
+    ['A.TAR.BZ2', 'A (2).TAR.BZ2'],
+    ['a.b.tar.xz', 'a.b (2).tar.xz'],
+    ['.tar.gz', '.tar (2).gz'],
+    ['photo.jpg', 'photo (2).jpg'],
+    ['photo (2).jpg', 'photo (2) (2).jpg'],
+    ['notes', 'notes (2)'],
+    ['.env', '.env (2)'],
+  ])('numbers a duplicate of %s as %s', (name, expected) => {
+    expect(new NameSet([name]).claim(name)).toBe(expected)
+  })
+
+  it('puts the number of a folder at the end', () => {
+    const taken = new NameSet(['app-1.2'])
+    expect(taken.claim('app-1.2', true)).toBe('app-1.2 (2)')
+    expect(taken.claim('app-1.2', true)).toBe('app-1.2 (3)')
+    expect(taken.claim('app-1.2')).toBe('app-1 (2).2')
+  })
+
   it('refuses names Windows can not store', () => {
     for (const name of ['', ' ', 'a/b', 'con', 'NUL.txt', 'end.', 'what?']) {
       expect(nameProblem(name), name).not.toBeNull()
@@ -138,6 +158,15 @@ describe('operations', () => {
     }
     expect(await moveEntries(await source.list(), source, target)).toHaveLength(1)
     expect(await source.names()).toEqual(['a.txt'])
+  })
+
+  it('numbers a folder with a dot in its name at the end', async () => {
+    const target = new MemoryFolder('target')
+    target.add(['app-1.2'], text('a.txt', 'old'))
+    const source = new MemoryFolder('source')
+    source.add(['app-1.2'], text('a.txt', 'new'))
+    expect(await copyEntries(await source.list(), target)).toEqual([])
+    expect(await pathsIn(target)).toEqual(['app-1.2 (2)/a.txt', 'app-1.2/a.txt'])
   })
 
   it('does not move a folder into itself', async () => {

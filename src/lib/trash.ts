@@ -92,7 +92,7 @@ export class DiskTrash extends Moved implements Trash {
     const trash = await new DiskFolder(this.root).openFolder(TRASH)
     const taken = new NameSet(await trash.names())
     // Two deletions in the same second must not end up together, also not from two tabs.
-    this.name = await makeNew(this.name, taken, (name) => trash.createFolder(name))
+    this.name = await makeNew(this.name, taken, (name) => trash.createFolder(name), true)
     return trash.openFolder(this.name)
   }
 

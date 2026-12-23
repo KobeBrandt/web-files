@@ -21,6 +21,12 @@ export function splitName(name: string): { base: string; extension: string } {
   return { base: name.slice(0, dot), extension: name.slice(dot) }
 }
 
+/** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
+function endingOf(name: string, isFolder: boolean): string {
+  if (isFolder) return ''
+  return /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+}
+
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
 
 /** Returns why a name cannot be used, or null when it is fine. */
@@ -62,19 +68,22 @@ export class NameSet {
     this.names.add(this.key(name))
   }
 
-  /** Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". */
-  claim(name: string): string {
-    const free = this.has(name) ? this.numbered(name) : name
+  /**
+   * Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". A folder has no
+   * extension: "app-1.2" becomes "app-1.2 (2)".
+   */
+  claim(name: string, isFolder = false): string {
+    const free = this.has(name) ? this.numbered(name, endingOf(name, isFolder)) : name
     this.add(free)
     return free
   }
 
-  private numbered(name: string): string {
-    const { base, extension } = splitName(name)
-    const key = this.key(name)
+  private numbered(name: string, ending: string): string {
+    const base = name.slice(0, name.length - ending.length)
+    const key = `${this.key(base)}/${this.key(ending)}`
     let number = this.numbers.get(key) ?? 1
     let free: string
-    do free = `${base} (${++number})${extension}`
+    do free = `${base} (${++number})${ending}`
     while (this.has(free))
     this.numbers.set(key, number)
     return free

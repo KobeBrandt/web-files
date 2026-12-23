@@ -1,10 +1,11 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
-import { makeTar, expect, openFiles, test, testFile } from './fixtures'
+import { expect, makeTar, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
   const writer = new ZipWriter(new BlobWriter())
@@ -212,6 +213,17 @@ test('opens a .tar with a file and a folder of the same name', async ({ page }) 
   await page.getByRole('button', { name: 'same', exact: true }).click()
   await page.getByRole('button', { name: 'inner.txt', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Contents of inner.txt' })).toHaveValue('inside')
+})
+
+test('opens a .tar.gz and its copies', async ({ page }) => {
+  const contents = gzipSync(makeTar([['one.txt', 'first'], ['two.txt', 'second']]))
+  // The second and third have a name that a browser or a person gives to a copy.
+  for (const name of ['app-1.2.tar.gz', 'app-1.2.tar (2).gz', 'app.gz']) {
+    await openFiles(page, testFile(name, contents))
+    await expect(page.getByRole('button', { name: 'one.txt', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'two.txt', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Opened files' }).first().click()
+  }
 })
 
 test('opens a .7z', async ({ page }) => {

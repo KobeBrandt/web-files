@@ -72,7 +72,7 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
     FS.unlink(input)
 
     const names = list(program, output)
-    if (layer === 0 && names.length === 1 && /\.tar$/i.test(names[0]!)) {
+    if (layer === 0 && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
       input = `${output}/${names[0]}`
       continue
     }
@@ -87,6 +87,17 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
 function sharedNames(paths: string[]): string[] {
   const parents = new Set(paths.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
   return paths.filter((path) => parents.has(path) && !path.split('/').includes('..'))
+}
+
+/** Also by its contents, because a copy can be called "a.tar (2)". Very old ones have no mark. */
+function isTar({ FS }: Module, path: string): boolean {
+  if (!FS.isFile(FS.lstat(path).mode)) return false
+  if (/\.tar$/i.test(path)) return true
+  const mark = new Uint8Array(5)
+  const file = FS.open(path, 'r')
+  FS.read(file, mark, 0, mark.length, 257)
+  FS.close(file)
+  return new TextDecoder().decode(mark) === 'ustar'
 }
 
 function makeFolders(program: Module, root: string, path: string) {
