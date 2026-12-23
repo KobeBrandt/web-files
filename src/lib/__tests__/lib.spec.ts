@@ -106,6 +106,30 @@ describe('names', () => {
     expect(taken.claim('app-1.2')).toBe('app-1 (2).2')
   })
 
+  it('shortens a long name for an added folder, and keeps its extension', () => {
+    const taken = new NameSet()
+    const names = ['1', '2', '3'].map((end) => taken.claim(`${'a'.repeat(250)}${end}.tar.gz`))
+    expect(names[0]).toBe(`${'a'.repeat(233)}.tar.gz`)
+    expect(names[1]).toBe(`${'a'.repeat(229)} (2).tar.gz`)
+    expect(names[2]).toBe(`${'a'.repeat(229)} (3).tar.gz`)
+    expect(new NameSet().claim('b'.repeat(250), true)).toHaveLength(240)
+    const noType = new NameSet()
+    for (const end of ['1', '2']) expect(noType.claim(`b.${'c'.repeat(250)}${end}`)).toHaveLength(240)
+    expect(new NameSet().claim('a'.repeat(236) + '.txt')).toHaveLength(240)
+    const zip = new MemoryFolder('zip')
+    expect(zip.nameSet().claim('a'.repeat(300))).toHaveLength(300)
+  })
+
+  it('counts characters on Windows, and bytes on Linux and macOS', () => {
+    const name = `${'日'.repeat(200)}.txt`
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
+    expect(new NameSet().claim(name)).toBe(name)
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' })
+    expect(new NameSet().claim(name)).toBe(`${'日'.repeat(78)}.txt`)
+    expect(new NameSet().claim(`${'😀'.repeat(200)}.txt`)).toBe(`${'😀'.repeat(59)}.txt`)
+    vi.unstubAllGlobals()
+  })
+
   it('refuses names Windows can not store', () => {
     for (const name of ['', ' ', 'a/b', 'con', 'NUL.txt', 'end.', 'what?']) {
       expect(nameProblem(name), name).not.toBeNull()

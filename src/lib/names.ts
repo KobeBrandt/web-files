@@ -21,10 +21,14 @@ export function splitName(name: string): { base: string; extension: string } {
   return { base: name.slice(0, dot), extension: name.slice(dot) }
 }
 
+/** Anything longer after the last dot is not a file type. */
+const ENDING_LIMIT = 40
+
 /** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
 function endingOf(name: string, isFolder: boolean): string {
   if (isFolder) return ''
-  return /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+  const ending = /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+  return ending.length > ENDING_LIMIT ? '' : ending
 }
 
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
@@ -52,6 +56,7 @@ const INVISIBLE = /[\p{Cf}\u007f-\u009f]/gu
 function diskNameProblem(name: string): string | null {
   const problem = nameProblem(name)
   if (problem) return problem
+  if (isLongName(name)) return t.value.nameTooLong
   if (/^[\s~]/.test(name)) return t.value.nameStart
   if (/\s$/.test(name)) return t.value.nameEnd
   return name.search(INVISIBLE) < 0 ? null : t.value.nameInvisible
@@ -61,19 +66,62 @@ function diskNameProblem(name: string): string | null {
 const diskName = (name: string) =>
   safeName(name.replace(INVISIBLE, '').replace(/^\s+|[\s.]+$/g, '').replace(/^~/, '_'))
 
+/** A disk allows 255, but while writing the browser puts ".crswap" behind the name. */
+const DISK_LIMIT = 240
+
+/** Windows counts characters. Linux and macOS count bytes, and "日" has 3 of those. */
+function sizeOf(name: string): number {
+  const isWindows = /windows/i.test(globalThis.navigator?.userAgent ?? '')
+  return isWindows ? name.length : new TextEncoder().encode(name).length
+}
+
+/** Too long to write a file with this name in an added folder. */
+export const isLongName = (name: string) => sizeOf(name) > DISK_LIMIT
+
+/** Cuts the base when it doesn't fit in front of the rest, between whole characters. */
+function fitted(base: string, rest: string): string {
+  if (!isLongName(base + rest)) return base + rest
+  let room = DISK_LIMIT - sizeOf(rest)
+  let short = ''
+  for (const character of base) {
+    room -= sizeOf(character)
+    if (room < 0) break
+    short += character
+  }
+  return short.replace(/[\s.]+$/, '') + rest
+}
+
+/** The name, or a shorter one with the same extension that the browser can write. */
+export function shortName(name: string, isFolder = false): string {
+  const ending = endingOf(name, isFolder)
+  return fitted(name.slice(0, name.length - ending.length), ending)
+}
+
 /** What a place does with names. */
 interface NameRules {
   /** Names with the same key are equal. */
   key(name: string): string
   /** Makes a name fit for this place. */
-  repair(name: string): string
+  repair(name: string, isFolder: boolean): string
+  /** Puts a number between them. */
+  join(base: string, rest: string): string
   problem(name: string): string | null
 }
 
-const diskRules: NameRules = { key: nameKey, repair: diskName, problem: diskNameProblem }
+const diskRules: NameRules = {
+  key: nameKey,
+  repair: (name, isFolder) => shortName(diskName(name), isFolder),
+  join: fitted,
+  problem: diskNameProblem,
+}
 
 /** For a place that can hold both "README" and "readme", and any name that is there already. */
-export const exactRules: NameRules = { key: (name) => name, repair: (name) => name, problem: nameProblem }
+export const exactRules: NameRules = {
+  key: (name) => name,
+  repair: (name) => name,
+  join: (base, rest) => base + rest,
+  problem: nameProblem,
+}
 
 /** The names in a folder, by default with the rules for an added folder. */
 export class NameSet {
@@ -104,7 +152,7 @@ export class NameSet {
    * extension: "app-1.2" becomes "app-1.2 (2)".
    */
   claim(wanted: string, isFolder = false): string {
-    const name = this.rules.repair(wanted)
+    const name = this.rules.repair(wanted, isFolder)
     const free = this.has(name) ? this.numbered(name, endingOf(name, isFolder)) : name
     this.add(free)
     return free
@@ -115,7 +163,7 @@ export class NameSet {
     const key = `${this.rules.key(base)}/${this.rules.key(ending)}`
     let number = this.numbers.get(key) ?? 1
     let free: string
-    do free = `${base} (${++number})${ending}`
+    do free = this.rules.join(base, ` (${++number})${ending}`)
     while (this.has(free))
     this.numbers.set(key, number)
     return free

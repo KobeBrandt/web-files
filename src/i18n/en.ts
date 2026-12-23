@@ -221,6 +221,7 @@ export const en = {
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space.',
     badName: 'The browser doesn’t allow this file name or file type.',
+    longName: 'This name is too long for the browser to write.',
     unsafe: 'The browser blocked this file as unsafe.',
   },
 

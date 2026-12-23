@@ -80,7 +80,7 @@ The site also works offline after the first visit, and is available in English, 
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - A working copy still reads the originals. Leave them in place while the tab is open. Files that are deleted or changed in the meantime can no longer be read. Firefox doesn't notice a change, and uses the new contents.
 - Renaming, moving, deleting and restoring in an added folder keeps the date of a file, when the browser can move it. Copies and saved files get the current date. That also goes for programs and scripts, files that go to another disk, and browsers that can't move files.
-- A file from a zip can have a name that the browser refuses in an added folder. It then gets a similar name, and the app says so. The zip keeps the original name.
+- A file from a zip can have a name that the browser refuses in an added folder, or one that is too long. It then gets a similar or shorter name, and the app says so. The zip keeps the original name.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC

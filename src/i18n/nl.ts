@@ -226,6 +226,7 @@ export const nl: Messages = {
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
     noSpace: 'Er is niet genoeg vrije ruimte.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
+    longName: 'Deze naam is te lang. De browser kan hem niet wegschrijven.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
   },
 

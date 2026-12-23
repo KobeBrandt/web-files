@@ -231,6 +231,7 @@ class FakeFileHandle extends FakeHandle {
   /** Like the browser, this fills a temporary file that replaces the real one on close. */
   async createWritable() {
     this.disk.check('create', this.name)
+    if (this.name.length + '.crswap'.length > 255) throw new DOMException('Too long', 'InvalidStateError')
     const parts: Uint8Array<ArrayBuffer>[] = []
     return new WritableStream<Uint8Array<ArrayBuffer>>({
       write: async (part) => {

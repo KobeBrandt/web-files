@@ -1,5 +1,5 @@
 import { markInUse, withLock } from './locks'
-import { exactRules, isGitName, NameSet } from './names'
+import { exactRules, isGitName, isLongName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -39,6 +39,9 @@ export class UnfinishedFileError extends Error {
 
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
+
+/** The browser can't write a file with such a long name. */
+export class LongNameError extends Error {}
 
 /** The browser refuses this name or kind of file. */
 export class BadNameError extends Error {}
@@ -228,7 +231,9 @@ async function write(
   // The browser writes to a temporary file and swaps it in on close,
   // so an existing file stays intact when something goes wrong.
   const release = await markInUse(writing(handle.name), signal)
-  const opening = handle.createWritable()
+  const opening = handle.createWritable().catch((error: unknown) => {
+    throw isError(error, 'InvalidStateError') && isLongName(handle.name) ? new LongNameError(handle.name) : error
+  })
   const abort = async () => (await opening).abort()
   try {
     const writable = await wait(opening)

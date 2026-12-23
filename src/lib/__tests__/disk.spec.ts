@@ -198,6 +198,35 @@ describe('copying and moving on disk', () => {
     expect(newNames).toHaveLength(9)
   })
 
+  it('writes long names from a zip in a shorter form', async () => {
+    const source = new MemoryFolder('zip')
+    const long = 'a'.repeat(250)
+    for (const end of ['1', '2']) source.add([], text(`${long}${end}.txt`, end))
+    expect(await copyEntries(await source.list(), folder)).toEqual([])
+    expect(disk.contents()).toEqual({
+      [`${'a'.repeat(236)}.txt`]: '1',
+      [`${'a'.repeat(232)} (2).txt`]: '2',
+    })
+  })
+
+  it('can delete a file with a long name when the browser has to copy it', async () => {
+    const name = `${'a'.repeat(250)}.txt`
+    disk.write(name, 'contents')
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await folder.list(), folder, {})).toEqual([])
+    expect(await folder.names()).toEqual([TRASH])
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual({ [`${'a'.repeat(236)}.txt`]: 'contents' })
+  })
+
+  it('names the length when a file with a long name can not be saved', async () => {
+    const name = `${'a'.repeat(250)}.txt`
+    disk.write(name, 'old')
+    const error = await folder.put(name, text(name, 'new')).catch((reason: unknown) => reason)
+    expect(explainError(error)).toBe('This name is too long for the browser to write.')
+    expect(disk.contents()).toEqual({ [name]: 'old' })
+  })
+
   it('leaves the original in place when one file in a folder fails', async () => {
     disk.write('from/a.txt', 'a')
     disk.write('from/b.txt', 'b')
