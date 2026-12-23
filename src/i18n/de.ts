@@ -122,6 +122,10 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
+  unnamedItems: (count) =>
+    count === 1
+      ? '1 Element hat einen Namen, den der Browser nicht lesen kann. Benennen Sie es in Ihrem Dateimanager um.'
+      : `${count} Elemente haben einen Namen, den der Browser nicht lesen kann. Benennen Sie sie in Ihrem Dateimanager um.`,
   incompleteFiles: (count) =>
     count === 1
       ? '1 Datei ist hier unvollständig, weil das Schreiben unterbrochen wurde:'

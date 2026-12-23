@@ -21,7 +21,7 @@ type DiskNode = FileNode | FolderNode
 const HIDDEN = /\.(dll|ini|lnk)$/i
 
 /** Chromium also leaves out these names, and refuses to make them. */
-const REFUSED = /[:/\\]|^[\s~]|[\s.]$|[\p{Cf}\u007f-\u009f]/u
+const REFUSED = /^$|[:/\\]|^[\s~]|[\s.]$|[\p{Cf}\u007f-\u009f]/u
 
 const missing = () => new DOMException('Not found', 'NotFoundError')
 const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
@@ -254,7 +254,7 @@ class FakeFolderHandle extends FakeHandle {
   async *values() {
     if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
     for (const child of [...this.node.children.values()]) {
-      const isHidden = HIDDEN.test(child.name) || REFUSED.test(child.name) || (child.kind === 'file' && child.link)
+      const isHidden = HIDDEN.test(child.name) || (child.name && REFUSED.test(child.name)) || (child.kind === 'file' && child.link)
       if (!isHidden) yield this.handleOf(child)
     }
   }

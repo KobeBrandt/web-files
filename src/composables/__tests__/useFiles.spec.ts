@@ -729,6 +729,29 @@ describe('moving, renaming and extracting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
   })
 
+  it('counts items without a readable name, and leaves them out of a zip', async () => {
+    disk.write('docs/a.txt', 'a')
+    disk.write('docs/', 'one')
+    disk.write('', 'another')
+    await openDisk()
+    expect(names()).toEqual(['docs'])
+    expect(files.unnamed.value).toBe(1)
+    const making = files.createZip([entry('docs')])
+    await answer('docs')
+    await making
+    expect(names()).toEqual(['docs', 'docs.zip'])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Created docs.zip.' })
+    expect(files.notice.value?.failures).toMatchObject([{ name: 'docs' }])
+    await files.downloadItems([entry('docs')])
+    expect(downloads).toHaveLength(1)
+    expect(files.notice.value?.failures).toMatchObject([{ name: 'docs' }])
+    expect(files.notice.value?.action).toBeUndefined()
+    await files.open(entry('docs.zip'))
+    await files.open(entry('docs'))
+    expect(names()).toEqual(['a.txt'])
+    expect(files.unnamed.value).toBe(0)
+  })
+
   it('allows names that only differ in case inside a zip', async () => {
     await files.openUploads([await makeZip('a.zip', { README: '1', 'other.txt': '2' })])
     const renaming = files.rename(entry('other.txt'))

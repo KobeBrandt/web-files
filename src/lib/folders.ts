@@ -76,6 +76,8 @@ export class AccessLostError extends Error {}
 
 export interface Folder {
   readonly name: string
+  /** How many items `list` left out last time, because the browser can't read their names. */
+  readonly unnamed?: number
   list(): Promise<Entry[]>
   names(): Promise<string[]>
   /** Names that follow the rules of this folder. */
@@ -252,6 +254,7 @@ async function write(
 /** A real folder on this PC. Changes are made on disk straight away. */
 export class DiskFolder implements Folder {
   readonly name: string
+  unnamed = 0
 
   constructor(
     readonly handle: FileSystemDirectoryHandle,
@@ -263,19 +266,26 @@ export class DiskFolder implements Folder {
 
   async list(): Promise<Entry[]> {
     const pending: Promise<Entry>[] = []
+    let unnamed = 0
     for await (const child of this.handle.values()) {
+      // On Linux a name can have bytes that are not text. The browser gives "" and refuses every action.
+      if (!child.name) {
+        unnamed++
+        continue
+      }
       pending.push(
         child.kind === 'directory'
           ? Promise.resolve(this.folderEntry(child as FileSystemDirectoryHandle))
           : this.diskFileEntry(child as FileSystemFileHandle),
       )
     }
+    this.unnamed = unnamed
     return Promise.all(pending)
   }
 
   async names(): Promise<string[]> {
     const names: string[] = []
-    for await (const name of this.handle.keys()) names.push(name)
+    for await (const name of this.handle.keys()) if (name) names.push(name)
     return names
   }
 

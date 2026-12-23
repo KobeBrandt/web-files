@@ -103,6 +103,8 @@ const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 const archiveRisks = shallowRef<Finding[]>([])
 /** Files in the open folder that were never written completely. */
 const incomplete = shallowRef<Leftover[]>([])
+/** How many items in the open folder have a name that the browser can't read. */
+const unnamed = shallowRef(0)
 /** Changed files in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
 /**
@@ -267,6 +269,7 @@ async function refresh() {
     const list = await folder.list()
     if (request !== listing) return
     entries.value = list
+    unnamed.value = folder.unnamed ?? 0
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
     const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
@@ -284,6 +287,7 @@ async function show(levels: Level[]) {
   path.value = levels
   entries.value = []
   incomplete.value = []
+  unnamed.value = 0
   selected.value = new Set()
   opened.value = null
   editorChanged.value = false
@@ -900,15 +904,22 @@ async function createZip(items: Entry[]) {
   if (answer === null || !(await canChange(folder))) return
   let name = withEnding(answer)
   const level = container.value
-  await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
+  const skipped: Failure[] = []
+  const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items)
+    const zip = zipFile(name, items, undefined, { onUnnamed: skipUnnamed(skipped) })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
-    return []
-  })
+    return skipped
+  }
+  const problem = () => (skipped.length ? t.value.created(name) : undefined)
+  await runJob(t.value.creatingZip, () => t.value.created(name), action, { problem })
 }
+
+const skipUnnamed = (skipped: Failure[]) => (path: string, count: number) =>
+  // A zip is sometimes built again, for example under another name.
+  skipped.some(({ name }) => name === path) || skipped.push({ name: path, reason: t.value.unnamedItems(count) })
 
 const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.pdf`)
 
@@ -1158,14 +1169,15 @@ async function sendItems(items: Entry[], baseName: string, isRest = false) {
   const only = items.length === 1 ? items[0]! : null
   const zipName = `${baseName}.zip`
   const skipped: Failure[] = []
-  const onSkip = isRest ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
+  const onFile = isRest ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
+  const skipping = { onFile, onUnnamed: skipUnnamed(skipped) }
   let isSent = false
 
   const send = async ({ signal }: JobOptions) => {
     const [name, contents] =
       only?.kind === 'file'
         ? [only.name, await readable(only, only.name, signal)]
-        : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+        : [zipName, await zipFile(zipName, items, undefined, skipping).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1184,13 +1196,13 @@ async function sendItems(items: Entry[], baseName: string, isRest = false) {
   const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, true) }
   await runJob(t.value.preparingDownload, null, action, {
     problem: () => (isSent ? t.value.downloadedRest : undefined),
-    failed: () => (only?.kind === 'file' || isRest ? undefined : others),
+    failed: () => (only?.kind === 'file' || isRest || isSent ? undefined : others),
   })
 }
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck, editedIn, editedHere,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,

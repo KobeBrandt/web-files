@@ -125,6 +125,10 @@ export const nl: Messages = {
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
   deleteTitle: (what) => `${what} verwijderen?`,
+  unnamedItems: (count) =>
+    count === 1
+      ? '1 item heeft een naam die de browser niet kan lezen. Hernoem het in je bestandsbeheer.'
+      : `${count} items hebben een naam die de browser niet kan lezen. Hernoem ze in je bestandsbeheer.`,
   incompleteFiles: (count) =>
     count === 1
       ? '1 bestand hier is onvolledig, omdat het schrijven werd onderbroken:'

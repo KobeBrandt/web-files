@@ -22,7 +22,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -224,6 +224,11 @@ onBeforeUnmount(() => {
             <template v-if="incomplete.length > 3">&hellip;</template>
           </p>
           <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+        </div>
+
+        <div v-if="unnamed" class="risks">
+          <TriangleAlert aria-hidden="true" />
+          <p>{{ t.unnamedItems(unnamed) }}</p>
         </div>
 
         <div class="tools">

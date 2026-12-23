@@ -227,6 +227,19 @@ describe('copying and moving on disk', () => {
     expect(disk.contents()).toEqual({ [name]: 'old' })
   })
 
+  it('leaves out items without a readable name, and reports them for a copy', async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/', 'bytes that are not text')
+    disk.write('to/x.txt', 'x')
+    const from = await openFolder(folder, 'from')
+    expect(await from.names()).toEqual(['a.txt'])
+    expect((await from.list()).map(({ name }) => name)).toEqual(['a.txt'])
+    expect(from.unnamed).toBe(1)
+    const failures = await copyEntries([await find(folder, 'from')], await openFolder(folder, 'to'))
+    expect(failures).toMatchObject([{ name: 'from', reason: expect.stringContaining('1 item has a name') }])
+    expect(disk.contents()).toHaveProperty('to/from/a.txt')
+  })
+
   it('leaves the original in place when one file in a folder fails', async () => {
     disk.write('from/a.txt', 'a')
     disk.write('from/b.txt', 'b')

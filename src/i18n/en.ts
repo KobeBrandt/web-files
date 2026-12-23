@@ -120,6 +120,10 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  unnamedItems: (count: number) =>
+    count === 1
+      ? '1 item has a name that the browser can’t read. Rename it in the file manager.'
+      : `${count} items have a name that the browser can’t read. Rename them in the file manager.`,
   incompleteFiles: (count: number) =>
     count === 1
       ? '1 file here is incomplete, because writing it was interrupted:'

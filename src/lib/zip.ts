@@ -129,17 +129,24 @@ export class ZipArchive {
   }
 }
 
+/** What to do with something that can't go in a zip. */
+export interface Skipping {
+  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
+  onFile?(error: SourceError): void
+  /** Called for each folder with items whose names can't be read. */
+  onUnnamed?(path: string, count: number): void
+}
+
 /** Describes a zip of these entries. It is built when it is read or written. */
 export function zipFile(
   name: string,
   entries: Entry[],
   encryption?: Encryption,
-  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
-  onSkip?: (error: SourceError) => void,
+  skipping: Skipping = {},
 ): FileEntry {
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
-    await addAll(writer, entries, '', signal, onSkip)
+    await addAll(writer, entries, '', signal, skipping)
     return writer.close()
   }
   return {
@@ -162,18 +169,21 @@ async function addAll(
   writer: ZipWriter<unknown>,
   entries: Entry[],
   path: string,
-  signal?: AbortSignal,
-  onSkip?: (error: SourceError) => void,
+  signal: AbortSignal | undefined,
+  skipping: Skipping,
 ) {
   for (const entry of entries) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
       await writer.add(`${path}${entry.name}/`, undefined, { directory: true })
-      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal, onSkip)
+      const folder = await entry.open()
+      const inside = await folder.list()
+      if (folder.unnamed) skipping.onUnnamed?.(path + entry.name, folder.unnamed)
+      await addAll(writer, inside, `${path}${entry.name}/`, signal, skipping)
     } else {
       const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
-        if (!onSkip || !(error instanceof SourceError)) throw error
-        onSkip(error)
+        if (!skipping.onFile || !(error instanceof SourceError)) throw error
+        skipping.onFile(error)
       })
       if (file) await addFile(writer, file, path + entry.name, signal)
     }
