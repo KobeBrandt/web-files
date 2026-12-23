@@ -63,6 +63,8 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
 
     // Stays empty when there is nothing in the archive.
     FS.mkdir(output)
+    const paths = [...details.matchAll(/^Path = (.+)$/gm)].map((match) => match[1]!)
+    for (const path of sharedNames(paths)) makeFolders(program, output, path)
     // `-aou` numbers files with the same name. Otherwise the last one replaces the others.
     const result = run('x', input, `-o${output}`, '-aou')
     if (/wrong password/i.test(result.text)) return { status: 'password' }
@@ -75,6 +77,24 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
       continue
     }
     return { status: 'done', ...collect(program, output) }
+  }
+}
+
+/**
+ * The paths that are both a file and a folder. When the file comes first, 7-Zip can't make the
+ * folder and gives up. When the folder is there already, it numbers the file.
+ */
+function sharedNames(paths: string[]): string[] {
+  const parents = new Set(paths.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
+  return paths.filter((path) => parents.has(path) && !path.split('/').includes('..'))
+}
+
+function makeFolders(program: Module, root: string, path: string) {
+  let parent = root
+  for (const name of path.split('/').filter(Boolean)) {
+    const isKnown = list(program, parent).includes(name)
+    parent += `/${name}`
+    if (!isKnown) program.FS.mkdir(parent)
   }
 }
 

@@ -3,7 +3,7 @@ import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.j
 import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksum } from '../checksum'
-import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
+import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName } from '../names'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
@@ -31,6 +31,52 @@ async function makeZip(files: Record<string, string>, options = {}): Promise<Fil
     await writer.add(name, new TextReader(content))
   }
   return new File([await writer.close()], 'test.zip')
+}
+
+/** Every file below a folder. Each test file has contents of its own. */
+async function allContents(folder: Folder): Promise<string[]> {
+  const parts = (await folder.list()).map(async (entry) =>
+    entry.kind === 'file' ? [await (await entry.read()).text()] : allContents(await entry.open()),
+  )
+  return (await Promise.all(parts)).flat().sort()
+}
+
+/** The same steps for the same seed, so a failure can be repeated. */
+function randomFrom(seed: number) {
+  let state = seed
+  return (limit: number) => {
+    state = (state * 48271) % 2147483647
+    return state % limit
+  }
+}
+
+/** Changes a zip with many equal names in a random way, and checks that no file gets lost. */
+async function shuffleZip(seed: number) {
+  const random = randomFrom(seed)
+  const names = ['same', 'Same', 'a?', 'a*', 'b.txt']
+  const name = () => names[random(names.length)]!
+  const paths = Array.from({ length: 8 }, () => Array.from({ length: 1 + random(3) }, name).join('/'))
+  const root = new MemoryFolder('root')
+  for (const [index, path] of paths.entries()) {
+    const parts = zipPath(path)
+    root.add(parts.slice(0, -1), text(parts.at(-1)!, `${index}`))
+  }
+  const before = await allContents(root)
+  expect(before).toHaveLength(paths.length)
+  for (let step = 0; step < 8; step++) {
+    const entries = await root.list()
+    const entry = entries[random(entries.length)]!
+    const other = entries[random(entries.length)]!
+    const action = random(3)
+    if (action === 0) await renameEntry(entry, name().replace(/\W/g, '_'), root)
+    if (action === 1 && other.kind === 'directory') await moveEntries([entry], root, await other.open())
+    if (action === 2) {
+      const trash = new MemoryTrash()
+      await trash.take([entry], root, {})
+      await trash.restore(root, {})
+    }
+    expect(await allContents(root), `seed ${seed}, step ${step}`).toEqual(before)
+  }
 }
 
 describe('names', () => {
@@ -136,6 +182,35 @@ describe('zips', () => {
     expect((await root.names()).sort()).toEqual(
       ['a (2).txt', 'a (3).txt', 'a (4).txt', 'a (5).txt', 'a.txt'],
     )
+  })
+
+  it.each([
+    ['before', ['same', 'same/inner.txt']],
+    ['after', ['same/inner.txt', 'same']],
+  ])('gives a file its own name when it comes %s a folder with that name', async (_, paths) => {
+    const files = Object.fromEntries(paths.map((path) => [path, path]))
+    const { root } = await ZipArchive.open(await makeZip(files))
+    expect((await root.names()).sort()).toEqual(['same', 'same (2)'])
+    expect(await contents(root, 'same (2)')).toBe('same')
+    expect(await contents(root.descend(['same']), 'inner.txt')).toBe('same/inner.txt')
+  })
+
+  it('keeps items apart whose names only become equal after making them safe', async () => {
+    const { root } = await ZipArchive.open(await makeZip({ 'a?': '1', 'a*': '2', 'a:/b': '3' }))
+    expect((await root.names()).sort()).toEqual(['a_', 'a_ (2)', 'a_ (3)'])
+  })
+
+  it('refuses a file on the name of a folder, and a folder on the name of a file', async () => {
+    const root = new MemoryFolder('root')
+    root.add(['both'], text('inner.txt', 'inner'))
+    root.add([], text('file', 'file'))
+    await expect(root.put('both', text('both', ''))).rejects.toBeInstanceOf(NameTakenError)
+    await expect(root.createFolder('file')).rejects.toBeInstanceOf(NameTakenError)
+    expect(await contents(root.descend(['both']), 'inner.txt')).toBe('inner')
+  })
+
+  it('loses no contents with rename, move, delete and undo', async () => {
+    for (let seed = 1; seed <= 200; seed++) await shuffleZip(seed)
   })
 
   it('removes path tricks', () => {

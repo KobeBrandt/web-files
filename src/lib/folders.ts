@@ -450,8 +450,8 @@ export class DiskFolder implements Folder {
  * to the original contents, so editing it never touches the originals.
  */
 export class MemoryFolder implements Folder {
-  private readonly folders = new Map<string, MemoryFolder>()
-  private readonly files = new Map<string, FileEntry>()
+  /** One list, so a file and a folder never have the same name. */
+  private readonly items = new Map<string, FileEntry | MemoryFolder>()
   /** Only kept while an archive is read. Any other change makes it out of date. */
   private claimed: NameSet | null = null
 
@@ -463,18 +463,18 @@ export class MemoryFolder implements Folder {
   }
 
   async list(): Promise<Entry[]> {
-    const folders = [...this.folders.values()].map(
-      (folder): FolderEntry => ({
-        kind: 'directory',
-        name: folder.name,
-        open: async () => folder,
-      }),
-    )
-    return [...folders, ...this.files.values()]
+    const folders: FolderEntry[] = []
+    const files: FileEntry[] = []
+    for (const item of this.items.values()) {
+      if (item instanceof MemoryFolder) {
+        folders.push({ kind: 'directory', name: item.name, open: async () => item })
+      } else files.push(item)
+    }
+    return [...folders, ...files]
   }
 
   async names(): Promise<string[]> {
-    return [...this.folders.keys(), ...this.files.keys()]
+    return [...this.items.keys()]
   }
 
   async allowChanges(): Promise<boolean> {
@@ -492,20 +492,20 @@ export class MemoryFolder implements Folder {
   }
 
   async put(name: string, entry: FileEntry): Promise<void> {
+    if (this.items.get(name) instanceof MemoryFolder) throw new NameTakenError(name)
     // The working copy has its own life, also when the file on disk is changed or gone.
-    this.files.set(name, { ...entry, name, version: undefined })
+    this.items.set(name, { ...entry, name, version: undefined })
     this.claimed = null
   }
 
   async remove(name: string): Promise<void> {
-    this.folders.delete(name)
-    this.files.delete(name)
+    this.items.delete(name)
     this.claimed = null
   }
 
   async removeSingle(name: string): Promise<void> {
-    const folder = this.folders.get(name)
-    if (folder && (await folder.names()).length) {
+    const item = this.items.get(name)
+    if (item instanceof MemoryFolder && item.items.size) {
       throw new DOMException('Not empty', 'InvalidModificationError')
     }
     await this.remove(name)
@@ -513,37 +513,45 @@ export class MemoryFolder implements Folder {
 
   async contains(other: Folder): Promise<boolean> {
     if (other === this) return true
-    for (const folder of this.folders.values()) {
-      if (await folder.contains(other)) return true
+    for (const item of this.items.values()) {
+      if (item instanceof MemoryFolder && (await item.contains(other))) return true
     }
     return false
   }
 
   private checkFree(name: string) {
-    if (this.folders.has(name) || this.files.has(name)) throw new NameTakenError(name)
+    if (this.items.has(name)) throw new NameTakenError(name)
   }
 
   /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
   add(path: string[], entry: FileEntry) {
     const folder = this.descend(path)
     const name = folder.freeName(entry.name)
-    folder.files.set(name, { ...entry, name })
+    folder.items.set(name, { ...entry, name })
   }
 
   private freeName(name: string): string {
-    this.claimed ??= new NameSet(this.files.keys())
-    if (this.files.has(name)) return this.claimed.claim(name)
+    this.claimed ??= new NameSet(this.items.keys())
+    if (this.items.has(name)) return this.claimed.claim(name)
     this.claimed.add(name)
     return name
   }
 
-  /** Opens the folder at a path, creating what is missing. */
+  /** Opens the folder at a path, creating what is missing. A file that is in the way gets a number. */
   descend(path: string[]): MemoryFolder {
-    return path.reduce<MemoryFolder>((folder, name) => {
-      const child = folder.folders.get(name) ?? new MemoryFolder(name)
-      folder.folders.set(name, child)
-      return child
-    }, this)
+    return path.reduce<MemoryFolder>((folder, name) => folder.subfolder(name), this)
+  }
+
+  private subfolder(name: string): MemoryFolder {
+    const known = this.items.get(name)
+    if (known instanceof MemoryFolder) return known
+    if (known) {
+      const free = this.freeName(name)
+      this.items.set(free, { ...known, name: free })
+    } else this.claimed?.add(name)
+    const child = new MemoryFolder(name)
+    this.items.set(name, child)
+    return child
   }
 }
 
