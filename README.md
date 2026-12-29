@@ -15,7 +15,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 ### Open and organize
 
 - **Open files:** view or edit copies of files and zips, then download the result. The originals don't change, unless you choose to replace one when you save.
-- **Check Downloads:** look through your Downloads folder as a working copy. Editing or deleting here doesn't change the originals.
+- **View folder:** look through a folder of your choice, such as Downloads, as a working copy. Editing or deleting here doesn't change the originals.
 - **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser usually remembers added folders, but it can ask for access again on a later visit.
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips. Words can be in any order, and `*` and `?` work as in Windows: `*.pdf`. Filter by kind, date or size. If you ask for it, the search also looks inside text, Word, Excel, PowerPoint, OpenDocument and PDF files. Scans have no text, so they can't be searched.
@@ -75,7 +75,7 @@ The site also works offline after the first visit (for `.heic` photos after open
 | Edit pages, and add text or a signature to a PDF | 147 | 144 | 26.2 |
 | Add folder | yes, on Android from 132 | no | no |
 | Save an edited WebP image | yes | yes | no |
-| Check Downloads on a phone or tablet | 132 | 142 | 18.4 |
+| View folder on a phone or tablet | 132 | 142 | 18.4 |
 
 A number is the lowest version that has what the site uses, from MDN's browser data. Not every version was tried.
 
@@ -169,7 +169,7 @@ The browser remembers by itself which folders a site may open or change. Only yo
 | `ClearBrowsingDataOnExit` (Edge), or `ClearBrowsingDataOnExitList` with `cookies_and_other_site_data` (Chrome) | The same. The one for Edge clears all browsing data, unless `SaveCookiesOnExit` makes an exception |
 | Private window, guest, or `ForceEphemeralProfiles` | Everything works, and nothing is remembered |
 | `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls` with the address of this site, and the two `Default…GuardSetting` policies below = 2 | **Best to allow folders for this site only.** The folder opens, and the browser asks before a change |
-| `DefaultFileSystemReadGuardSetting` = 2, or this site in `FileSystemReadBlockedForUrls` | "Add folder" doesn't work. "Open files" and "Check Downloads" do |
+| `DefaultFileSystemReadGuardSetting` = 2, or this site in `FileSystemReadBlockedForUrls` | "Add folder" doesn't work. "Open files" and "View folder" do |
 | `DefaultFileSystemWriteGuardSetting` = 2, or this site in `FileSystemWriteBlockedForUrls` | Files in added folders can only be viewed and copied |
 | `DownloadRestrictions` = 3 | Edited copies can't be saved from a working copy |
 | `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |

@@ -20,7 +20,7 @@ export const fr: Messages = {
   closeWorkingCopy: 'Fermer la copie de travail',
   removeLocation: (name) => `Retirer ${name} de cette liste`,
   openFiles: 'Ouvrir des fichiers',
-  checkDownloads: 'Voir les téléchargements',
+  viewFolder: 'Voir un dossier',
   addFolder: 'Ajouter un dossier',
   privacy:
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC. Sur un PC partagé, fermez cet onglet quand vous avez terminé.',
@@ -40,7 +40,7 @@ export const fr: Messages = {
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
   continueIn: 'Continuer dans',
   openFilesHelp: 'Consultez ou modifiez des fichiers et des fichiers ZIP. Téléchargez le résultat pour le conserver.',
-  checkDownloadsHelp: 'Parcourez votre dossier Téléchargements et repérez les fichiers suspects.',
+  viewFolderHelp: 'Parcourez un dossier et repérez les fichiers suspects.',
   workInFolder: 'Travailler dans un dossier ou sur une clé USB',
   workInFolderHelp: 'Renommez, déplacez et supprimez les fichiers eux-mêmes.',
   worksOnCopy: 'Travaille sur une copie',
@@ -423,7 +423,7 @@ export const fr: Messages = {
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
-    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir un dossier.',
   splitArchive: (part) =>
     `Il s’agit ${part ? `de la partie ${part}` : 'd’une partie'} d’une archive fractionnée. Toutes les parties sont nécessaires, et cela ne peut pas être ouvert ici. Assemblez-les d’abord avec 7-Zip.`,
   partsOfAtMost: 'Parties de maximum',

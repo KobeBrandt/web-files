@@ -50,9 +50,9 @@ async function addFolder() {
         <FilePicker folder @pick="openFolderCopy">
           <FolderInput aria-hidden="true" />
           <span class="text">
-            <strong>{{ t.checkDownloads }}</strong>
+            <strong>{{ t.viewFolder }}</strong>
             <span class="kind"><Files aria-hidden="true" />{{ t.worksOnCopy }}</span>
-            <span>{{ t.checkDownloadsHelp }}</span>
+            <span>{{ t.viewFolderHelp }}</span>
           </span>
         </FilePicker>
       </li>

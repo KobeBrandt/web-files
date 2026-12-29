@@ -38,9 +38,9 @@ const card = (page: Page, name: string) => page.getByRole('main').getByRole('but
 test('a file and a copy of a folder can be opened from the middle of the page', async ({ page }) => {
   await page.goto('./')
   await expect(card(page, 'Open files')).toContainText('Works on a copy')
-  await expect(card(page, 'Check Downloads')).toContainText('Works on a copy')
+  await expect(card(page, 'View folder')).toContainText('Works on a copy')
   const folderChooser = page.waitForEvent('filechooser')
-  await card(page, 'Check Downloads').press('Enter')
+  await card(page, 'View folder').press('Enter')
   expect((await folderChooser).isMultiple()).toBe(true)
 
   const chooser = page.waitForEvent('filechooser')

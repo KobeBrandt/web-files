@@ -608,7 +608,7 @@ describe('a folder where the browser blocks changes', () => {
     })
     expect(await files.addDiskFolder()).toBeNull()
     expect(files.notice.value?.text).toContain('Open files')
-    expect(files.notice.value?.text).toContain('Check Downloads')
+    expect(files.notice.value?.text).toContain('View folder')
   })
 })
 
