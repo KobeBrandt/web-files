@@ -94,6 +94,30 @@ test('keeps the bytes of lines that were not changed', async ({ page }) => {
   expect(await readFile(await (await download).path(), 'utf8')).toBe('\ufeffone\nxtwo\nthree\n\tfour  \n')
 })
 
+test('does not wrap the truncated view of a large file', async ({ page }) => {
+  const line = 'word '.repeat(200) + '\n'
+  const content = line.repeat(Math.ceil((10 * 1024 * 1024) / line.length) + 1)
+  await openFiles(page, testFile('large.txt', content))
+  await expect(text(page)).toBeVisible()
+  await expect(button(page, 'Wrap lines')).toHaveCount(0)
+
+  const scroller = page.locator('.editor .cm-scroller')
+  await expect.poll(() => scroller.evaluate((part) => part.scrollWidth > part.clientWidth + 1)).toBe(true)
+  const scroll = await scroller.evaluate(async (part) => {
+    const heights = [part.scrollHeight]
+    let furthest = 0
+    for (const fraction of [0.25, 0.5, 0.75, 1]) {
+      part.scrollTop = (part.scrollHeight - part.clientHeight) * fraction
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      heights.push(part.scrollHeight)
+      furthest = Math.max(furthest, part.scrollTop)
+    }
+    return { heights, furthest }
+  })
+  expect(scroll.furthest).toBeGreaterThan(0)
+  expect(new Set(scroll.heights).size).toBe(1)
+})
+
 test('stops counting matches at a maximum', async ({ page }) => {
   await openFiles(page, testFile('a.txt', 'a a a a a a a a a a\n'.repeat(11_000)))
   await button(page, 'Find and replace').click()
