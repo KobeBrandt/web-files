@@ -28,13 +28,19 @@ const stored = (page: Page) =>
     return [...found, ...(await indexedDB.databases()).map(({ name }) => name!)]
   })
 
+/** Firefox can take seconds for one step in its private storage when the PC is busy. */
+const STORAGE_TIMEOUT = 20_000
+
 /** The contents are written first, and only count once the name is there too. */
 async function expectKept(page: Page, name: string, content: string) {
   await expect
-    .poll(async () => {
-      const found = await stored(page)
-      return found.includes(content) && found.some((text) => text.startsWith(`{"name":"${name}"`))
-    })
+    .poll(
+      async () => {
+        const found = await stored(page)
+        return found.includes(content) && found.some((text) => text.startsWith(`{"name":"${name}"`))
+      },
+      { timeout: STORAGE_TIMEOUT },
+    )
     .toBe(true)
 }
 
@@ -100,6 +106,8 @@ test('edited files of every tab come back after a crash', async ({ context, brow
 })
 
 test('Delete leaves nothing of the file behind', async ({ page, context }) => {
+  // It loads the site twice.
+  test.slow()
   const tab = await context.newPage()
   await tab.goto('./')
   await edit(tab, 'answers.txt', 'my answers')
@@ -108,7 +116,7 @@ test('Delete leaves nothing of the file behind', async ({ page, context }) => {
   await tab.close()
   await page.goto('./')
   await question(page, 'Bring back 1 edited file?').getByRole('button', { name: 'Delete' }).click()
-  await expect.poll(() => stored(page)).toEqual(['web-files-backup', 'yes', 'web-files'])
+  await expect.poll(() => stored(page), { timeout: STORAGE_TIMEOUT }).toEqual(['web-files-backup', 'yes', 'web-files'])
 })
 
 test('what comes out of a zip with a password is not kept, and the app says so', async ({ page, context }) => {
