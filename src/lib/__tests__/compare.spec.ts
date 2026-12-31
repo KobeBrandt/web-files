@@ -1,9 +1,12 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { currentLanguage, LANGUAGES, t, type Language } from '@/i18n'
 import { formatChecksumList, parseChecksumList } from '../checksumList'
 import { compareFolders, compareWithList, copyMissing, listChecksums, type Comparison } from '../compare'
-import { fileEntry, MemoryFolder, type FileEntry, type Folder } from '../folders'
+import { DiskFolder, fileEntry, MemoryFolder, type FileEntry, type Folder } from '../folders'
+import { explainError, StoppedError, type JobOptions } from '../operations'
 import { ZipArchive, zipFile } from '../zip'
+import { FakeDisk } from './fakeDisk'
 
 async function folderWith(files: Record<string, string>): Promise<MemoryFolder> {
   const root = new MemoryFolder('root')
@@ -95,4 +98,83 @@ it('does not put a folder where a file has that name', async () => {
   const [one, other] = [await folderWith(FILES), await folderWith({ dir: 'a file', 'a.txt': 'same' })]
   const { onlyHere } = await compareFolders(one, other)
   expect((await copyMissing(onlyHere, other)).map(({ name }) => name)).toEqual(['dir', 'dir/deep'])
+})
+
+describe('when copying the missing files goes wrong', () => {
+  let usb: FakeDisk
+  let stick: DiskFolder
+
+  beforeEach(() => {
+    usb = new FakeDisk()
+    stick = new DiskFolder(usb.root)
+  })
+
+  const missing = Object.entries({ ...FILES, 'z/d.txt': 'd' }).map(([path, contents]) => {
+    const name = path.split('/').at(-1)!
+    return { path, entry: fileEntry(new File([contents], name)) }
+  })
+  const copy = (options?: JobOptions) => copyMissing(missing, stick, options)
+  const notDone = (...names: string[]) => names.map((name) => ({ name, item: name, reason: t.value.notDone }))
+
+  async function stopOf(job: Promise<unknown>) {
+    const error = await job.catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(StoppedError)
+    const { failures, finished } = error as StoppedError
+    return { reason: explainError(error), finished, failures }
+  }
+
+  it.each(Object.keys(LANGUAGES) as Language[])('stops when the disk is gone, with the reason in "%s"', async (language) => {
+    currentLanguage.value = language
+    try {
+      const onProgress = vi.fn(({ name }: { name: string }) => void (name === 'c.txt' && (usb.isGone = true)))
+      const stop = await stopOf(copy({ onProgress }))
+      expect(stop).toEqual({
+        reason: t.value.errors.diskGone('disk'), finished: t.value.filesFinished(2), failures: notDone('c.txt', 'd.txt'),
+      })
+      expect(onProgress).toHaveBeenCalledTimes(3)
+    } finally {
+      currentLanguage.value = 'en'
+    }
+  })
+
+  it('stops when the disk is gone before the first file', async () => {
+    usb.isGone = true
+    const stop = await stopOf(copy())
+    expect(stop).toMatchObject({ reason: t.value.errors.diskGone('disk'), failures: notDone('a.txt', 'b.txt', 'c.txt', 'd.txt') })
+  })
+
+  it('stops when the permission is lost while it makes a folder', async () => {
+    const onDone = vi.fn(() => void (usb.permission = 'prompt'))
+    const stop = await stopOf(copy({ onDone }))
+    expect(stop).toEqual({ reason: t.value.errors.notAllowed, finished: t.value.filesFinished(1), failures: notDone('b.txt', 'c.txt', 'd.txt') })
+  })
+
+  it('stops when the disk is full, and keeps what failed before that', async () => {
+    usb.fail('write', 'a.txt', 'InvalidStateError')
+    usb.fail('write', 'b.txt', 'QuotaExceededError')
+    const { reason, failures } = await stopOf(copy())
+    expect(reason).toBe(t.value.errors.noSpace)
+    expect(failures).toEqual([expect.objectContaining({ name: 'a.txt', reason: t.value.errors.disk }), ...notDone('b.txt', 'c.txt', 'd.txt')])
+  })
+
+  it('keeps what failed before Stop', async () => {
+    const controller = new AbortController()
+    usb.fail('write', 'a.txt', 'InvalidStateError')
+    const onProgress = ({ name }: { name: string }) => void (name === 'b.txt' && controller.abort())
+    const { failures } = await stopOf(copy({ signal: controller.signal, onProgress }))
+    expect(failures).toMatchObject([{ name: 'a.txt', reason: t.value.errors.disk }])
+  })
+
+  it('says that the name of a folder is taken, and copies the rest', async () => {
+    usb.write('dir', 'a file')
+    const reason = t.value.nameTaken
+    expect(await copy()).toEqual([{ name: 'dir', reason }, { name: 'dir/deep', reason }])
+    expect(usb.contents()).toEqual({ dir: 'a file', 'a.txt': 'same', 'z/d.txt': 'd' })
+  })
+
+  it('names the files when the compared folder itself gives a problem', async () => {
+    vi.spyOn(stick, 'names').mockRejectedValueOnce(new DOMException('No', 'NotReadableError'))
+    expect(await copy()).toEqual([{ name: 'a.txt', reason: t.value.errors.notReadable }])
+    expect(Object.keys(usb.contents())).toEqual(['dir/b.txt', 'dir/deep/c.txt', 'z/d.txt'])
+  })
 })
