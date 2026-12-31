@@ -24,7 +24,7 @@ import { useFiles } from './useFiles'
 
 const MAX_ZIP_SIZE = 200 * 1024 * 1024
 const SHOWN_NAMES = 20
-const PERMISSIONS_HELP = 'https://github.com/KobeBrandt/web-files#backups-and-clear-everything'
+const PERMISSIONS_HELP = 'https://github.com/KobeBrandt/web-files/wiki/Backups-and-Clear-Everything'
 
 const { ask } = useDialogs()
 const { undownloaded, changedZips, opened, editorChanged, notice, job, supportsDisk, bringBack, closeAll } = useFiles()
