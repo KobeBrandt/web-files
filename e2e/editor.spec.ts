@@ -94,12 +94,15 @@ test('keeps the bytes of lines that were not changed', async ({ page }) => {
   expect(await readFile(await (await download).path(), 'utf8')).toBe('\ufeffone\nxtwo\nthree\n\tfour  \n')
 })
 
-test('does not wrap the truncated view of a large file', async ({ page }) => {
+const largeText = () => {
   const line = 'word '.repeat(200) + '\n'
-  const content = line.repeat(Math.ceil((10 * 1024 * 1024) / line.length) + 1)
-  await openFiles(page, testFile('large.txt', content))
+  return line.repeat(Math.ceil((10 * 1024 * 1024) / line.length) + 1)
+}
+
+test('does not wrap the truncated view of a large file', async ({ page }) => {
+  await openFiles(page, testFile('large.txt', largeText()))
   await expect(text(page)).toBeVisible()
-  await expect(button(page, 'Wrap lines')).toHaveCount(0)
+  await expect(button(page, 'Wrap lines')).toHaveAttribute('aria-pressed', 'false')
 
   const scroller = page.locator('.editor .cm-scroller')
   await expect.poll(() => scroller.evaluate((part) => part.scrollWidth > part.clientWidth + 1)).toBe(true)
@@ -116,6 +119,37 @@ test('does not wrap the truncated view of a large file', async ({ page }) => {
   })
   expect(scroll.furthest).toBeGreaterThan(0)
   expect(new Set(scroll.heights).size).toBe(1)
+})
+
+test('wraps a large file when asked, without changing other files', async ({ page }) => {
+  await openFiles(page, testFile('large.txt', largeText()), testFile('small.txt', 'word '.repeat(500)))
+  const open = async (name: string) => {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole('textbox', { name: `Contents of ${name}` })).toBeVisible()
+  }
+  const wrap = button(page, 'Wrap lines')
+  const isWider = () => page.locator('.editor .cm-scroller').evaluate((part) => part.scrollWidth > part.clientWidth + 1)
+  await open('large.txt')
+  await expect.poll(isWider).toBe(true)
+  await wrap.press('Space')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(isWider).toBe(false)
+  await wrap.press('Space')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(isWider).toBe(true)
+  await open('small.txt')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(isWider).toBe(false)
+  // And the other way around.
+  await wrap.press('Space')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+  await open('large.txt')
+  await wrap.press('Space')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'true')
+  await open('small.txt')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'false')
+  await open('large.txt')
+  await expect(wrap).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('stops counting matches at a maximum', async ({ page }) => {

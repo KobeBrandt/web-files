@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Hash, Save, Search, WrapText } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { locale, t } from '@/i18n'
 import { CodeView } from '@/lib/codeView'
 import { giveFocus } from '@/lib/focus'
@@ -37,10 +37,10 @@ const getText = () => view.value?.text ?? props.content.text.replace(/\r\n?/g, '
 
 /**
  * Wrapped lines have heights CodeMirror can only estimate until it draws them. In a large file
- * that makes the scrollbar move away from the pointer, so the cut-off text is shown unwrapped.
+ * that makes the scrollbar move away from the pointer, so the cut-off text starts unwrapped, and
+ * a choice to wrap it is only for this file.
  */
-const canWrap = computed(() => props.content.viewOnly !== 'large')
-const wraps = computed(() => canWrap.value && wrapsLines.value)
+const wraps = props.content.viewOnly === 'large' ? ref(false) : wrapsLines
 
 function count() {
   clearTimeout(counting)
@@ -195,7 +195,7 @@ defineExpose({ getText, makeFile: async () => props.content.encode(getText(), pr
       <button type="button" class="icon-button" :title="t.goToLine" :aria-label="t.goToLine" :aria-pressed="panel === 'line'" @click="toggle('line')">
         <Hash aria-hidden="true" />
       </button>
-      <button v-if="canWrap" type="button" class="icon-button" :title="t.wrapLines" :aria-label="t.wrapLines" :aria-pressed="wraps" @click="wrapsLines = !wrapsLines">
+      <button type="button" class="icon-button" :title="t.wrapLines" :aria-label="t.wrapLines" :aria-pressed="wraps" @click="wraps = !wraps">
         <WrapText aria-hidden="true" />
       </button>
       <template v-if="!content.viewOnly">
