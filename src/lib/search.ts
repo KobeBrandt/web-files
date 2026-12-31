@@ -1,4 +1,4 @@
-import { isArchive, openArchive } from './archives'
+import { ArchiveError, isArchive, openArchive } from './archives'
 import { NoTextError, type SkipReason, sourceOf, textOf } from './fileText'
 import type { Entry, FileEntry, Folder } from './folders'
 import { extensionOf } from './names'
@@ -35,9 +35,26 @@ export interface SearchOptions {
 
 /** A zip inside another zip has to be unpacked into memory to look inside. */
 const NESTED_LIMIT = 50 * 1024 * 1024
+/** For all zips inside other zips in one search. */
+const NESTED_TOTAL_LIMIT = 500 * 1024 * 1024
+/** How many zips can be inside each other. A zip can even contain itself. */
+const DEPTH_LIMIT = 5
+
+/** Reads zips that are inside other zips, until they are too large together. */
+function nestedReader(signal: AbortSignal) {
+  let total = 0
+  return async (entry: FileEntry): Promise<File> => {
+    const size = entry.size ?? 0
+    if (total + size > NESTED_TOTAL_LIMIT) throw new ArchiveError('large')
+    const file = await entry.read(signal)
+    total += Math.max(size, file.size)
+    return file
+  }
+}
 
 /** Everything in a folder, and with `below` also in its subfolders and the zips in them. */
 async function* everything(levels: Level[], signal: AbortSignal, { below, onSkipped }: SearchOptions): AsyncGenerator<SearchResult> {
+  const readNested = nestedReader(signal)
   // Level by level, so the closest results come first.
   const queue: (() => Promise<Level[]>)[] = [async () => levels]
   for (const next of queue) {
@@ -54,7 +71,7 @@ async function* everything(levels: Level[], signal: AbortSignal, { below, onSkip
       continue
     }
     const { inner, entries } = found
-    const isInZip = inner.some((level) => level.archive)
+    const depth = inner.filter((level) => level.archive).length
     for (const entry of entries) {
       if (signal.aborted) return
       yield { entry, levels: inner }
@@ -62,12 +79,13 @@ async function* everything(levels: Level[], signal: AbortSignal, { below, onSkip
       if (entry.kind === 'directory') {
         queue.push(async () => [...inner, { folder: await entry.open() }])
       } else if (isArchive(entry) && extensionOf(entry.name) === 'zip') {
-        if (isInZip && (entry.size ?? 0) > NESTED_LIMIT) {
+        if (depth >= DEPTH_LIMIT || (depth && (entry.size ?? 0) > NESTED_LIMIT)) {
           onSkipped?.('folder')
           continue
         }
         queue.push(async () => {
-          const archive = await openArchive(await entry.read(signal), entry.name)
+          const file = await (depth ? readNested(entry) : entry.read(signal))
+          const archive = await openArchive(file, entry.name)
           return [...inner, { folder: archive.root, archive }]
         })
       }
