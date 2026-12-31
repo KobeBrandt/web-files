@@ -100,6 +100,7 @@ it('shows the other sheets next to a chart sheet', async () => {
     (await readSheets(await makeWorkbook(...sheets), 'en')).map(({ name, rows, isChart }) => [name, rows.length, isChart])
   expect(await show(data, chart)).toEqual([['Data', 1, false], ['Chart', 0, true]])
   expect(await show(chart, data)).toEqual([['Chart', 0, true], ['Data', 1, false]])
+  expect(await show(data, chart, data)).toEqual([['Data', 1, false], ['Chart', 0, true], ['Data', 1, false]])
   expect(await show(chart)).toEqual([['Chart', 0, true]])
 })
 

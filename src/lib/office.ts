@@ -204,25 +204,33 @@ interface SheetInfo {
   name: string
   path: string
   cut: boolean
+  hasCells: boolean
   isChart: boolean
   isHidden: boolean
 }
 
-/** The sheets in the order of the file. */
-async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
+/** The sheets in the order of the file. Takes those without cells out of the workbook, because the Excel library fails on them. */
+async function takeSheets(root: MemoryFolder): Promise<SheetInfo[]> {
   const path = (await pathOfMain(root)) ?? 'xl/workbook.xml'
   const [workbook, links] = [await Part.read(root, path), await linksOf(root, path)]
-  return (workbook ? find(workbook.xml, 'sheet') : []).map((sheet) => {
+  const elements = workbook ? find(workbook.xml, 'sheet') : []
+  const sheets = elements.map((sheet) => {
     const id = Array.from(sheet.attributes).find(({ localName, prefix }) => prefix && localName === 'id')?.value
     const link = links.find((found) => found.id === id)
     return {
       name: sheet.getAttribute('name') ?? '',
       path: link?.path ?? '',
       cut: false,
+      hasCells: link?.kind === 'worksheet',
       isChart: link?.kind === 'chartsheet',
       isHidden: /hidden$/i.test(sheet.getAttribute('state') ?? ''),
     }
   })
+  if (sheets.some(({ hasCells }) => !hasCells)) {
+    for (const [index, { hasCells }] of sheets.entries()) if (!hasCells) elements[index]!.remove()
+    await workbook!.save()
+  }
+  return sheets
 }
 
 type Work = (request: SheetRequest) => Promise<SheetAnswer>
@@ -256,7 +264,7 @@ function failed(answer: SheetAnswer): Error {
 /** Leaves out what is not shown, so the Excel library only makes room for the rest. */
 async function prepareSheets(file: File, work: Work): Promise<{ root: MemoryFolder; prepared: File; sheets: SheetInfo[] }> {
   const root = await openPackage(file)
-  const sheets = await listSheets(root)
+  const sheets = await takeSheets(root)
   const others = (await root.descend(['xl', 'worksheets']).names()).map((name) => `xl/worksheets/${name}`)
   const parts: { path: string; file: File }[] = []
   for (const path of new Set([...sheets.map((sheet) => sheet.path), ...others])) {
@@ -270,7 +278,7 @@ async function prepareSheets(file: File, work: Work): Promise<{ root: MemoryFold
     const found = xml !== null && (await findFile(root, path))
     if (found) await replaceFile(found.folder, found.file.name, xml)
   }
-  const isChanged = answer.parts.some(({ xml }) => xml !== null)
+  const isChanged = sheets.some(({ hasCells }) => !hasCells) || answer.parts.some(({ xml }) => xml !== null)
   const prepared = isChanged ? await zipFile(file.name, await root.list()).read() : file
   return { root, prepared, sheets }
 }
@@ -332,11 +340,13 @@ export async function readSheets(file: File, locale: string, name = file.name, s
 async function readWorkbook(file: File, locale: string, work: Work): Promise<Sheet[]> {
   const { root, prepared, sheets } = await prepareSheets(file, work)
   // The library fails on a file where no sheet has cells.
-  if (sheets.length && sheets.every(({ isChart }) => isChart)) {
-    return sheets.map(({ name, isHidden }) => ({ name, rows: [], cut: false, isChart: true, isHidden }))
+  if (sheets.length && !sheets.some(({ hasCells }) => hasCells)) {
+    return sheets.map(({ name, isChart, isHidden }) => ({ name, rows: [], cut: false, isChart, isHidden }))
   }
   const answer = await work({ task: 'read', file: prepared })
   if (answer.status !== 'read') throw failed(answer)
+  const read = [...answer.sheets]
+  for (const [index, { name, hasCells }] of sheets.entries()) if (!hasCells) read.splice(index, 0, { name, rows: [] })
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
   const show = (value: unknown) => {
@@ -349,7 +359,7 @@ async function readWorkbook(file: File, locale: string, work: Work): Promise<She
     if (typeof value === 'number') return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 10 })
     return String(value)
   }
-  const shown = answer.sheets.map(({ name, rows }, index) => ({
+  const shown = read.map(({ name, rows }, index) => ({
     name,
     rows: rows.map((row) => row.map(show)),
     cut: sheets[index]?.cut ?? false,
