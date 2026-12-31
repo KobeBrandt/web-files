@@ -18,7 +18,7 @@ export const en = {
   closeWorkingCopy: 'Close working copy',
   removeLocation: (name: string) => `Remove ${name} from this list`,
   openFiles: 'Open files',
-  checkDownloads: 'Check Downloads',
+  viewFolder: 'View folder',
   addFolder: 'Add folder',
   privacy:
     'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC. On a shared PC, close this tab when you’re done.',
@@ -39,7 +39,7 @@ export const en = {
   welcomeTitle: 'Open a file, a zip or a folder',
   continueIn: 'Continue in',
   openFilesHelp: 'View or edit files and zips. Download the result to keep it.',
-  checkDownloadsHelp: 'Look through your Downloads folder and spot suspicious files.',
+  viewFolderHelp: 'Look through a folder and spot suspicious files.',
   workInFolder: 'Work in a folder or USB drive',
   workInFolderHelp: 'Rename, move and delete the files themselves.',
   worksOnCopy: 'Works on a copy',
@@ -423,7 +423,7 @@ export const en = {
   changesBlocked:
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:
-    'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
+    'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and View folder.',
   splitArchive: (part: number | null) =>
     `This is ${part ? `part ${part}` : 'one part'} of a split archive. All parts are needed, and that can’t be opened here. Join them with 7-Zip first.`,
   partsOfAtMost: 'Parts of at most',

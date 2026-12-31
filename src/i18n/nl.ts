@@ -20,7 +20,7 @@ export const nl: Messages = {
   closeWorkingCopy: 'Werkkopie sluiten',
   removeLocation: (name) => `${name} uit deze lijst halen`,
   openFiles: 'Bestanden openen',
-  checkDownloads: 'Downloads bekijken',
+  viewFolder: 'Map bekijken',
   addFolder: 'Map toevoegen',
   privacy:
     'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc. Sluit dit tabblad als je klaar bent op een gedeelde pc.',
@@ -40,7 +40,7 @@ export const nl: Messages = {
   welcomeTitle: 'Open een bestand, een zip of een map',
   continueIn: 'Verdergaan in',
   openFilesHelp: 'Bekijk of bewerk bestanden en zips. Download het resultaat om het te bewaren.',
-  checkDownloadsHelp: 'Bekijk je map Downloads en vind verdachte bestanden.',
+  viewFolderHelp: 'Bekijk een map en vind verdachte bestanden.',
   workInFolder: 'Werken in een map of op een usb-stick',
   workInFolderHelp: 'Hernoem, verplaats en verwijder de bestanden zelf.',
   worksOnCopy: 'Werkt met een kopie',
@@ -424,7 +424,7 @@ export const nl: Messages = {
   changesBlocked:
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:
-    'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
+    'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en map bekijken werken wel.',
   splitArchive: (part) =>
     `Dit is ${part ? `deel ${part}` : 'een deel'} van een gesplitst archief. Alle delen zijn nodig, en dat kan hier niet worden geopend. Voeg ze eerst samen met 7-Zip.`,
   partsOfAtMost: 'Delen van hoogstens',

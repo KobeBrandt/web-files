@@ -20,7 +20,7 @@ export const de: Messages = {
   closeWorkingCopy: 'Arbeitskopie schließen',
   removeLocation: (name) => `${name} aus dieser Liste entfernen`,
   openFiles: 'Dateien öffnen',
-  checkDownloads: 'Downloads ansehen',
+  viewFolder: 'Ordner ansehen',
   addFolder: 'Ordner hinzufügen',
   privacy:
     'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC. Schließen Sie auf einem gemeinsam genutzten PC diesen Tab, wenn Sie fertig sind.',
@@ -40,7 +40,7 @@ export const de: Messages = {
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
   continueIn: 'Weitermachen in',
   openFilesHelp: 'Dateien und ZIP-Dateien ansehen oder bearbeiten. Laden Sie das Ergebnis herunter, um es zu behalten.',
-  checkDownloadsHelp: 'Den Ordner „Downloads“ durchsehen und verdächtige Dateien erkennen.',
+  viewFolderHelp: 'Einen Ordner durchsuchen und verdächtige Dateien erkennen.',
   workInFolder: 'In einem Ordner oder auf einem USB-Stick arbeiten',
   workInFolderHelp: 'Die Dateien selbst umbenennen, verschieben und löschen.',
   worksOnCopy: 'Arbeitet mit einer Kopie',
@@ -423,7 +423,7 @@ export const de: Messages = {
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:
-    'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
+    'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Ordner ansehen“ funktionieren weiterhin.',
   splitArchive: (part) =>
     `Das ist ${part ? `Teil ${part}` : 'ein Teil'} eines geteilten Archivs. Alle Teile werden benötigt, und das kann hier nicht geöffnet werden. Fügen Sie sie zuerst mit 7-Zip zusammen.`,
   partsOfAtMost: 'Teile von höchstens',

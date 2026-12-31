@@ -95,7 +95,7 @@ async function remove(location: Location) {
     <div class="add">
       <FilePicker @pick="(files) => openUploads(files.map((file) => fileEntry(file)))"><FileText aria-hidden="true" />{{ t.openFiles }}</FilePicker>
       <FilePicker folder @pick="openFolderCopy">
-        <FolderInput aria-hidden="true" />{{ t.checkDownloads }}
+        <FolderInput aria-hidden="true" />{{ t.viewFolder }}
       </FilePicker>
       <button v-if="supportsDisk" type="button" class="button" @click="add">
         <FolderPlus aria-hidden="true" />{{ t.addFolder }}

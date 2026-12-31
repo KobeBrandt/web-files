@@ -12,7 +12,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ## What it does
 
-- **Open** copies of files and zips, look through your Downloads folder, or work on the real files in a folder or on a USB drive.
+- **Open** copies of files and zips, look through a folder such as Downloads, or work on the real files in a folder or on a USB drive.
 - **Organize:** search, rename, move, delete with undo, find duplicates and see what fills a drive.
 - **Archives:** edit zips like folders, also with a password or in parts. Open `.7z`, `.rar`, `.tar`, `.iso` and more.
 - **View and edit** pictures, text and CSV files. Preview Office files, emails, `.heic` photos and `.tif` scans.
@@ -41,7 +41,7 @@ Everything is explained in the [wiki](https://github.com/KobeBrandt/web-files/wi
 | Edit pages, and add text or a signature to a PDF | 147 | 144 | 26.2 |
 | Add folder | yes, on Android from 132 | no | no |
 | Save an edited WebP image | yes | yes | no |
-| Check Downloads on a phone or tablet | 132 | 142 | 18.4 |
+| View folder on a phone or tablet | 132 | 142 | 18.4 |
 
 A number is the lowest version that has what the site uses, from MDN's browser data. Not every version was tried.
 

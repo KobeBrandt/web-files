@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Hash, Save, Search, WrapText } from '@lucide/vue'
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { locale, t } from '@/i18n'
 import { CodeView } from '@/lib/codeView'
 import { giveFocus } from '@/lib/focus'
@@ -35,6 +35,13 @@ let counting: ReturnType<typeof setTimeout> | undefined
 
 const getText = () => view.value?.text ?? props.content.text.replace(/\r\n?/g, '\n')
 
+/**
+ * Wrapped lines have heights CodeMirror can only estimate until it draws them. In a large file
+ * that makes the scrollbar move away from the pointer, so the cut-off text is shown unwrapped.
+ */
+const canWrap = computed(() => props.content.viewOnly !== 'large')
+const wraps = computed(() => canWrap.value && wrapsLines.value)
+
 function count() {
   clearTimeout(counting)
   matchCount.value = panel.value === 'find' ? findMatches(getText(), find.value, matchCase.value).length : 0
@@ -45,7 +52,7 @@ onMounted(() => {
     text: props.content.text,
     label: () => t.value.contentsOf(props.name),
     readOnly: !!props.content.viewOnly || props.saving,
-    wraps: wrapsLines.value,
+    wraps: wraps.value,
     onChange,
     onKey: stepWithEnter,
     onPointer: () => void (isStepping = false),
@@ -58,7 +65,7 @@ onBeforeUnmount(() => {
   view.value?.destroy()
 })
 watch(() => props.saving, (is) => view.value?.setReadOnly(!!props.content.viewOnly || is), { flush: 'sync' })
-watch(wrapsLines, (is) => view.value?.setWraps(is))
+watch(wraps, (is) => view.value?.setWraps(is))
 watch([() => props.name, locale], () => view.value?.updateLabel(), { flush: 'post' })
 watch([find, matchCase, panel], count, { flush: 'sync' })
 
@@ -188,7 +195,7 @@ defineExpose({ getText, makeFile: async () => props.content.encode(getText(), pr
       <button type="button" class="icon-button" :title="t.goToLine" :aria-label="t.goToLine" :aria-pressed="panel === 'line'" @click="toggle('line')">
         <Hash aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" :title="t.wrapLines" :aria-label="t.wrapLines" :aria-pressed="wrapsLines" @click="wrapsLines = !wrapsLines">
+      <button v-if="canWrap" type="button" class="icon-button" :title="t.wrapLines" :aria-label="t.wrapLines" :aria-pressed="wraps" @click="wrapsLines = !wrapsLines">
         <WrapText aria-hidden="true" />
       </button>
       <template v-if="!content.viewOnly">
