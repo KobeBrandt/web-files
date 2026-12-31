@@ -22,6 +22,7 @@ const HEIGHT = 257
 const BITS = 258
 const COMPRESSION = 259
 const COLORS = 262
+const BIT_ORDER = 266
 const STRIPS = 273
 const TURN = 274
 const SAMPLES = 277
@@ -46,7 +47,7 @@ const JPEG_SIZE = 514
 const LISTED = new Set([KIND, WIDTH, HEIGHT])
 /** The rest isn't read, such as the name of the scanner, because it can change what the library does. */
 const USED = new Set([
-  KIND, WIDTH, HEIGHT, BITS, COMPRESSION, COLORS, 266, STRIPS, TURN, SAMPLES, ROWS_PER_STRIP, STRIP_SIZES, ACROSS, DOWN,
+  KIND, WIDTH, HEIGHT, BITS, COMPRESSION, COLORS, BIT_ORDER, STRIPS, TURN, SAMPLES, ROWS_PER_STRIP, STRIP_SIZES, ACROSS, DOWN,
   PLANES, 292, UNIT, PREDICTOR, COLOR_MAP, TILE_WIDTH, TILE_HEIGHT, TILES, TILE_SIZES, EXTRA_SAMPLES, SAMPLE_FORMAT, 347,
   512, JPEG_START, JPEG_SIZE, 515, 519, 520, 521, 529, 530,
 ])
@@ -232,6 +233,26 @@ function assertComplete(tags: Tags, { width, height, bits, samples, compression 
 
 // --- Reading a page ------------------------------------------------------
 
+/** The library turns the bits of a fax around itself, and a JPG always has them in the usual order. */
+const KEEPS_BITS = [...FAX, OLD_JPEG, JPEG]
+const REVERSED = Uint8Array.from({ length: 256 }, (_, byte) => {
+  let turned = 0
+  for (let bit = 0; bit < 8; bit++) if (byte & (1 << bit)) turned |= 128 >> bit
+  return turned
+})
+
+/** Gives the file with the bits of the pieces in the usual order, in a copy when they aren't. */
+function orderBits(file: ArrayBuffer, tags: Tags, { compression }: Shape): ArrayBuffer {
+  if (one(tags, BIT_ORDER, 1) !== 2 || KEEPS_BITS.includes(compression)) return file
+  const isTiled = !!tags[`t${TILES}`]
+  const [starts, sizes] = [tags[`t${isTiled ? TILES : STRIPS}`]!, tags[`t${isTiled ? TILE_SIZES : STRIP_SIZES}`]!]
+  const [bytes, ordered] = [new Uint8Array(file), new Uint8Array(file.slice(0))]
+  for (const [index, start] of starts.entries()) {
+    for (let at = start; at < start + sizes[index]!; at++) ordered[at] = REVERSED[bytes[at]!]!
+  }
+  return ordered.buffer
+}
+
 /** Some programs fill the last strip with extra rows, which the library then leaves out as a whole. */
 const SPARE_ROWS = 8
 
@@ -295,6 +316,6 @@ export function readPage(file: ArrayBuffer, start: number): Pixels {
   if (isTooLarge(width, height)) throw new TiffError('large')
   assertSupported(tags, shape)
   assertComplete(tags, shape, file.byteLength)
-  const pixels = readPixels(file, tags, shape)
+  const pixels = readPixels(orderBits(file, tags, shape), tags, shape)
   return { width, height, pixels, turn: one(tags, TURN, 1), isBlackAndWhite: shape.bits === 1, density: densityOf(tags), hasUnit: one(tags, UNIT, 2) !== 1 }
 }

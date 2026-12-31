@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TIFFS } from '../../../e2e/tiffFiles'
 import { findPages, readPage } from '../tiffPages'
@@ -126,6 +127,60 @@ describe('kinds of pixels', () => {
     expect(color({})).toEqual([1, 2, 3, 255])
     expect(color({ 338: 0 })).toEqual([1, 2, 3, 255])
     expect(color({ 338: 2 })).toEqual([1, 2, 3, 0])
+  })
+})
+
+describe('bits in the other order', () => {
+  const reversed = (data: Iterable<number>) => Array.from(data, (byte) => parseInt(byte.toString(2).padStart(8, '0').split('').reverse().join(''), 2))
+  /** Every value as a code of 9 bits, between the codes for start and end. */
+  const lzw = (data: number[]) => [256, ...data, 257].map((code) => code.toString(2).padStart(9, '0')).join('').match(/.{1,8}/g)!.map((bits) => parseInt(bits.padEnd(8, '0'), 2))
+  const packBits = (data: number[]) => [data.length - 1, ...data]
+  const deflate = (data: number[]) => [...deflateSync(Uint8Array.from(data))]
+  const compressions: [string, number, (data: number[]) => number[]][] = [
+    ['none', 1, (data) => data],
+    ['LZW', 5, lzw],
+    ['PackBits', 32773, packBits],
+    ['Deflate', 8, deflate],
+    ['old Deflate', 32946, deflate],
+  ]
+  const BLACK_AND_WHITE = { 256: 12, 257: 2, 258: 1, 266: 2 }
+  const ROWS = [[0b00010110, 0b01000000], [0b11100010, 0b11010000]]
+  const WANTED = [...'000101100100', ...'111000101101'].map((bit) => Number(bit) * 255)
+
+  it.each(compressions)('%s, in one strip', (_, compression, pack) => {
+    expect(firsts(grey({ ...BLACK_AND_WHITE, 259: compression }, reversed(pack(ROWS.flat()))))).toEqual(WANTED)
+  })
+
+  it.each(compressions)('%s, in two strips', (_, compression, pack) => {
+    const [first, second] = ROWS.map((row) => reversed(pack(row))) as [number[], number[]]
+    const strips = { 278: 1, 273: [8, 8 + first.length], 279: [first.length, second.length] }
+    expect(firsts(grey({ ...BLACK_AND_WHITE, 259: compression, ...strips }, [...first, ...second]))).toEqual(WANTED)
+  })
+
+  it.each(compressions)('%s, in tiles', (_, compression, pack) => {
+    const [left, right] = [0, 1].map((column) => reversed(pack(ROWS.map((row) => row[column]!)))) as [number[], number[]]
+    const tiles = { 322: 8, 323: 2, 324: [8, 8 + left.length], 325: [left.length, right.length] }
+    expect(firsts(grey({ ...BLACK_AND_WHITE, 259: compression, ...tiles }, [...left, ...right]))).toEqual(WANTED)
+  })
+
+  it.each([['blackFax2', 2], ['blackFax3', 3], ['blackFax4', 4]] as const)('%s', (name, compression) => {
+    const fax = TIFFS[name]
+    const data = reversed(fax.subarray(8, fax.readUInt32LE(4)))
+    const page = read(tiff([{ tags: { 256: 64, 257: 32, 258: 1, 259: compression, 262: 1, 266: 2 }, data }]))
+    expect([...page.pixels]).toEqual([...read(fax).pixels])
+  })
+
+  it('leaves a JPG as it is', () => {
+    const tags = { 256: 64, 257: 32, 258: [8, 8, 8], 259: 7, 262: 6, 266: 2, 277: 3 }
+    expectColors(read(tiff([{ tags, data: TIFFS.jpg }])), WHITE!, RED!, BLUE!)
+  })
+
+  it('keeps the file, so a page can be read again', () => {
+    const file = asBuffer(grey({ ...BLACK_AND_WHITE, 259: 1 }, reversed(ROWS.flat())))
+    const before = file.slice(0)
+    const [first, second] = [0, 1].map(() => readPage(file, findPages(file)[0]!).pixels)
+    expect(second).toEqual(first)
+    expect(new Uint8Array(file)).toEqual(new Uint8Array(before))
   })
 })
 
