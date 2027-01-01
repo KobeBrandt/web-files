@@ -72,7 +72,8 @@ test('Enter keeps the indent out, as in the file', async ({ page }) => {
 test('has no accessibility problems in light and dark', async ({ page }) => {
   await openFiles(page, testFile('a.txt', lines(300)))
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme })
+    // Otherwise the buttons fade to their new color, and the check sometimes measures one halfway.
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     for (const panel of ['Go to line', 'Find and replace']) {
       await button(page, panel).click()
       const { violations } = await new AxeBuilder({ page }).analyze()
