@@ -5,7 +5,7 @@ import { NoTextError, sourceOf, textOf } from '../fileText'
 import { searchFiles, type SearchOptions, type Skipped } from '../search'
 import { noFilters, passes } from '../searchFilters'
 import { LineFinder, parseQuery } from '../searchQuery'
-import { zipFile } from '../zip'
+import { ZipArchive, zipFile } from '../zip'
 
 const signal = new AbortController().signal
 const file = (name: string, content: BlobPart = '') => fileEntry(new File([content], name))
@@ -225,5 +225,54 @@ describe('a search in files', () => {
     expect(load).not.toHaveBeenCalled()
     expect(await names(1000)).toEqual(['a.txt'])
     expect(await names(6000)).toEqual([])
+  })
+})
+
+describe('zips inside zips', () => {
+  /** A zip with a text and the next zip in it, down to the last one. */
+  async function nest(number: number, last: number): Promise<FileEntry> {
+    const inner = [file(`text ${number}.txt`)]
+    if (number < last) inner.push(await nest(number + 1, last))
+    const name = `${number}.zip`
+    return fileEntry(await zipFile(name, inner).read(), name)
+  }
+
+  async function search(folder: MemoryFolder, archive?: ZipArchive) {
+    const onSkipped = vi.fn()
+    const found: string[] = []
+    for await (const { entry } of searchFiles([{ folder, archive }], 'text', signal, { below: true, onSkipped })) found.push(entry.name)
+    return { found, skipped: onSkipped.mock.calls.flat() }
+  }
+
+  it('are searched up to 5 deep', async () => {
+    const root = new MemoryFolder('root')
+    root.add([], await nest(1, 5))
+    const found = [1, 2, 3, 4, 5].map((number) => `text ${number}.txt`)
+    expect(await search(root)).toEqual({ found, skipped: [] })
+
+    const deeper = new MemoryFolder('root')
+    deeper.add([], await nest(1, 7))
+    expect(await search(deeper)).toEqual({ found, skipped: ['folder'] })
+  })
+
+  it('are searched up to 500 MB in total', async () => {
+    const small = await nest(1, 1)
+    const outer = new MemoryFolder('outer.zip')
+    for (let number = 1; number <= 12; number++) {
+      outer.add([], { ...small, name: `${number}.zip`, size: 50 * 1024 * 1024 })
+    }
+    expect(await search(outer, ZipArchive.fromFolder(outer))).toEqual({
+      found: Array(10).fill('text 1.txt'),
+      skipped: ['folder', 'folder'],
+    })
+  })
+
+  it('do not count zips that are not inside another zip', async () => {
+    const small = await nest(1, 1)
+    const root = new MemoryFolder('root')
+    for (let number = 1; number <= 3; number++) {
+      root.add([], { ...small, name: `${number}.zip`, size: 400 * 1024 * 1024 })
+    }
+    expect(await search(root)).toEqual({ found: Array(3).fill('text 1.txt'), skipped: [] })
   })
 })

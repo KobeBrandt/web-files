@@ -203,6 +203,8 @@ test('keeps focus in the image editor', async ({ page }) => {
 
 test('keeps focus on the checksum button, and announces the result', async ({ page }) => {
   await openFiles(page, ...files('a.txt'))
+  // The contents move the checksum down when they appear, so a click before that can miss.
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveContents('text')
   await page.getByText('Check that a download is intact').click()
   const button = page.getByRole('button', { name: 'Show the code of this file (SHA-256)' })
   await button.press('Enter')

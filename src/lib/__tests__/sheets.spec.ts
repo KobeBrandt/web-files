@@ -23,6 +23,8 @@ interface TestSheet {
   name: string
   rows?: string
   isChart?: boolean
+  /** For old kinds of sheets, which have no cells either. */
+  oldKind?: string
   state?: string
 }
 
@@ -45,8 +47,8 @@ async function makeWorkbook(...sheets: TestSheet[]): Promise<File> {
       '</cellXfs></styleSheet>',
     'xl/_rels/workbook.xml.rels': relationships([
       `<Relationship Id="styles" Type="${KINDS}/styles" Target="styles.xml"/>`,
-      ...sheets.map(({ isChart }, index) => {
-        const kind = isChart ? 'chartsheet' : 'worksheet'
+      ...sheets.map(({ isChart, oldKind }, index) => {
+        const kind = oldKind ?? (isChart ? 'chartsheet' : 'worksheet')
         return `<Relationship Id="s${index}" Type="${KINDS}/${kind}" Target="${kind}s/sheet${index}.xml"/>`
       }),
     ]),
@@ -100,7 +102,14 @@ it('shows the other sheets next to a chart sheet', async () => {
     (await readSheets(await makeWorkbook(...sheets), 'en')).map(({ name, rows, isChart }) => [name, rows.length, isChart])
   expect(await show(data, chart)).toEqual([['Data', 1, false], ['Chart', 0, true]])
   expect(await show(chart, data)).toEqual([['Chart', 0, true], ['Data', 1, false]])
+  expect(await show(data, chart, data)).toEqual([['Data', 1, false], ['Chart', 0, true], ['Data', 1, false]])
   expect(await show(chart)).toEqual([['Chart', 0, true]])
+})
+
+it.each(['dialogsheet', 'xlMacrosheet'])('shows the other sheets next to a %s', async (oldKind) => {
+  const data = { name: 'Data', rows: row(1, cell('A1', 1)) }
+  const sheets = await readSheets(await makeWorkbook({ name: 'Old', oldKind }, data), 'en')
+  expect(sheets.map(({ name, rows, isChart }) => [name, rows.length, isChart])).toEqual([['Old', 0, false], ['Data', 1, false]])
 })
 
 it('refuses a place that Excel never writes', async () => {
