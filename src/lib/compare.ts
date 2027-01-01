@@ -1,8 +1,7 @@
-import { t } from '@/i18n'
 import { checksum, type Algorithm } from './checksum'
 import type { ListedChecksum } from './checksumList'
-import type { Entry, FileEntry, Folder } from './folders'
-import { copyEntries, explainError, type Failure, type JobOptions } from './operations'
+import { NameTakenError, type Entry, type FileEntry, type Folder } from './folders'
+import { copyEntries, explainError, findLoss, Job, StoppedError, type Failure, type JobOptions } from './operations'
 import { isTrashName } from './trash'
 import { Counter } from './totals'
 
@@ -187,7 +186,7 @@ async function folderAt(target: Folder, names: string[]): Promise<Folder> {
   let folder = target
   for (const name of names) {
     const found = (await folder.list()).find((entry) => keyOf(entry.name) === name)
-    if (found?.kind === 'file') throw new Error(t.value.nameTaken)
+    if (found?.kind === 'file') throw new NameTakenError(name)
     folder = found ? await found.open() : await folder.createFolder(name)
   }
   return folder
@@ -200,21 +199,35 @@ export async function copyMissing(files: ComparedFile[], target: Folder, options
     const folder = path.slice(0, Math.max(0, path.lastIndexOf('/')))
     if (entry) byFolder.set(folder, [...(byFolder.get(folder) ?? []), entry])
   }
-  const failures: Failure[] = []
   const total = await new Counter().count([...byFolder.values()].flat())
   if (total) options.onTotal?.(total)
+  const job = new Job(options)
+  const onDone: JobOptions['onDone'] = (placed) => {
+    job.files++
+    options.onDone?.(placed)
+  }
+  const waiting = [...byFolder.values()]
   let before = 0
   for (const [path, entries] of byFolder) {
-    options.signal?.throwIfAborted()
+    waiting.shift()
     try {
+      options.signal?.throwIfAborted()
       const folder = await folderAt(target, path ? path.split('/') : [])
       const onProgress: JobOptions['onProgress'] = (progress) => options.onProgress?.({ ...progress, files: before + progress.files })
-      failures.push(...(await copyEntries(entries, folder, { ...options, onProgress, onTotal: undefined })))
+      job.failures.push(...(await copyEntries(entries, folder, { ...options, onProgress, onDone, onTotal: undefined })))
     } catch (error) {
-      if (options.signal?.aborted || error instanceof DOMException) throw error
-      failures.push({ name: path, reason: (error as Error).message })
+      const isAborted = options.signal?.aborted
+      const loss = isAborted ? error : await findLoss(error, target)
+      if (loss) {
+        const isListed = loss instanceof StoppedError
+        if (isListed) job.failures.push(...loss.failures)
+        if (!isAborted) job.skip([...(isListed ? [] : entries), ...waiting.flat()])
+        throw job.stopped(loss)
+      }
+      const names = path ? [path] : entries.map(({ name }) => name)
+      job.failures.push(...names.map((name) => ({ name, reason: explainError(error) })))
     }
     before += entries.length
   }
-  return failures
+  return job.failures
 }

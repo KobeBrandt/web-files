@@ -194,7 +194,7 @@ const isForAll = (error: unknown) =>
   isAccessLost(error) || isDiskFull(error) || causeOf(error) instanceof DiskGoneError
 
 /** The error that goes for everything, or null when it is only about this entry. */
-const findLoss = async (error: unknown, added?: unknown) =>
+export const findLoss = async (error: unknown, added?: unknown) =>
   isForAll(error) ? error : added instanceof DiskFolder ? added.whyLost() : null
 
 /** Something the job made in the target. */

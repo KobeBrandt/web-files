@@ -120,6 +120,17 @@ test.describe('folders on a disk', () => {
     expect(await read('usb/trip/b.txt')).toBe('B')
   })
 
+  test('says that the other folder is gone, and which files were not copied', async ({ page }) => {
+    await chooseFolder(page, 'usb')
+    await compare(page).getByRole('button', { name: 'Compare', exact: true }).click()
+    const copy = part(page, 'Only in photos').getByRole('button', { name: 'Copy the missing files to usb' })
+    await expect(copy).toBeVisible()
+    await page.evaluate(async () => (await navigator.storage.getDirectory()).removeEntry('usb', { recursive: true }))
+    await copy.click()
+    await expect(page.getByText('“usb” is gone or can’t be reached. Check that the disk is connected.')).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Not done.' })).toContainText('c.txt')
+  })
+
   test('does not compare a folder with itself', async ({ page }) => {
     await chooseFolder(page, 'photos')
     await compare(page).getByRole('button', { name: 'Compare', exact: true }).click()
