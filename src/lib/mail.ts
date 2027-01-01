@@ -99,7 +99,9 @@ const fromHex = (text: string) => text.replace(/=([\da-f]{2})/gi, (_, code) => S
 /** Spaces at the end of a line were added on the way. A line that ends in "=" goes on in the next. */
 const fromQuotedPrintable = (text: string) => {
   const lines = text.split('\n').map((line) => line.trimEnd())
-  return toBytes(fromHex(lines.map((line) => (line.endsWith('=') ? line.slice(0, -1) : `${line}\r\n`)).join('').slice(0, -2)))
+  const last = lines.length - 1
+  const ended = lines.map((line, index) => (line.endsWith('=') ? line.slice(0, -1) : index < last ? `${line}\r\n` : line))
+  return toBytes(fromHex(ended.join('')))
 }
 
 function decodeBody(body: string, encoding: string): Uint8Array {

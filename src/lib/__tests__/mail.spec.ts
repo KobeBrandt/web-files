@@ -34,6 +34,22 @@ describe('an .eml', () => {
     })
   })
 
+  it.each([
+    ['a "=" at the very end', 'Total 1250=', 'Total 1250'],
+    ['an empty line after the "="', 'Total 1250=\n', 'Total 1250'],
+    ['a line end before a last "="', 'Total 1250\n=', 'Total 1250\r\n'],
+    ['line ends of its own', 'Total 1250\n\n', 'Total 1250\r\n\r\n'],
+    ['an encoded line end', 'Total 1250=0D=0A', 'Total 1250\r\n'],
+    ['only a "="', '=', ''],
+  ])('keeps the whole end of a text and an attachment with %s', async (_, encoded, expected) => {
+    const part = (fields: string) => `--b\nContent-Type: text/plain${fields}\nContent-Transfer-Encoding: quoted-printable\n\n${encoded}\n`
+    const { text, attachments } = await read(
+      `Subject: a\nContent-Type: multipart/mixed; boundary=b\n\n${part('')}${part('; name=a.txt')}--b--`,
+    )
+    expect(text).toBe(expected)
+    expect(await attachments[0]!.file.text()).toBe(expected)
+  })
+
   it('takes the HTML when there are two forms, and keeps the attachments', async () => {
     const mail = await read(
       'Subject: a\nContent-Type: multipart/mixed; boundary="out er"\n\nignored\n--out er\nContent-Type: multipart/alternative; boundary=in\n\n' +
