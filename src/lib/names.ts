@@ -10,10 +10,11 @@ const NUMBER_ROOM = 8
 
 /**
  * For searching. An é can be one character or an e with a separate accent, as in names from a
- * Mac. Without accents both are found, also by someone who types a plain e.
+ * Mac. Without accents both are found, also by someone who types a plain e. A Greek "Σ" becomes
+ * "ς" at the end of a word and "σ" elsewhere, so those are made the same.
  */
 export const searchable = (text: string) =>
-  text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
+  text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().replace(/ς/g, 'σ')
 
 /**
  * Names with the same key can be one file. Windows ignores case, and macOS also sees an accented

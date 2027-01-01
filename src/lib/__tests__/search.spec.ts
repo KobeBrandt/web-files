@@ -44,6 +44,10 @@ describe('a search for names', () => {
     ['*', 'anything', true],
     ['', 'anything', true],
     ['(1).p', 'a (1).pdf', true],
+    ['ΛΟΓΑΡΙΑΣΜΟΣ', 'ΛΟΓΑΡΙΑΣΜΟΣ.pdf', true],
+    ['λογαριασμός', 'ΛΟΓΑΡΙΑΣΜΟΣ.pdf', true],
+    ['ΛΟΓΑΡΙΑΣΜΟΣ', 'λογαριασμός.pdf', true],
+    ['ΛΟΓΑΡΙΑΣΜΟΣ*', 'ΛΟΓΑΡΙΑΣΜΟΣ.pdf', true],
   ])('%s and %s: %s', (search, name, matches) => {
     expect(parseQuery(search).matches(name)).toBe(matches)
   })
@@ -185,6 +189,14 @@ describe('a search in files', () => {
       skipped: ['kind', 'unreadable'],
     })
     expect((await search('invoice', { inside: true, below: true })).found).toContain('deep.txt: [invoice]')
+  })
+
+  it('finds a Greek word in capitals, and marks it', async () => {
+    const root = new MemoryFolder('root')
+    root.add([], file('a.txt', 'Ο ΛΟΓΑΡΙΑΣΜΟΣ.pdf είναι εδώ'))
+    const lines = []
+    for await (const { line } of searchFiles([{ folder: root }], 'λογαριασμός', signal, { inside: true })) lines.push(line)
+    expect(lines).toEqual([{ before: 'Ο ', word: 'ΛΟΓΑΡΙΑΣΜΟΣ', after: '.pdf είναι εδώ' }])
   })
 
   it('looks only at names by default', async () => {
